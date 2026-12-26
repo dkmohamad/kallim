@@ -343,12 +343,13 @@ kallim/
 │   ├── config.py        # paths and constants
 │   ├── command.py       # what generate and anki share: scoping, dry runs
 │   ├── cache.py         # content-addressed audio cache + mp3 codec
-│   ├── audio.py         # ElevenLabs adapter, quota, stitching
+│   ├── audio.py         # ElevenLabs adapters, quota, stitching
 │   ├── shadow.py        # shadowing audio from one transcript or topic
 │   ├── transcript.py    # the one shadowing transcript layout
 │   ├── generate.py      # shadowing audio for every topic
 │   ├── generate_anki.py # Anki deck
 │   ├── script.py        # lesson page -> two-voice conversation MP3
+│   ├── transcribe.py    # lesson recording -> raw transcript
 │   ├── harvest.py       # vocab candidates -> appended, validated chunks
 │   ├── lint.py          # bank validation
 │   ├── plan.py          # dry-run cost reporting
@@ -360,6 +361,7 @@ kallim/
 ├── audio/               # cached bank clips (content-addressed; prune walks this)
 ├── audio-scripts/       # cached conversation clips (prune never walks this)
 ├── audio-shadow/        # cached reading-material clips (prune never walks this)
+├── transcripts/         # lesson transcripts (gitignored: private)
 ├── scratch/             # working files (gitignored)
 └── output/              # one flat timestamped dir per run (gitignored)
 ```

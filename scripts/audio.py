@@ -1,10 +1,11 @@
-"""ElevenLabs TTS synthesis and playable-clip composition.
+"""The ElevenLabs adapters, and playable-clip composition.
 
 ``ElevenLabsSynthesiser`` turns a line of ``Speech`` into playable audio
 (generation only, no I/O) and is the callable adapter for the model's
 ``Synthesiser`` port; ``make_synthesiser`` builds it and returns it for the
-caller to inject (e.g. into ``ensure_cached``). ``stitch`` concatenates clips
-for the shadowing layout. (The audio cache and the mp3 codec live in
+caller to inject (e.g. into ``ensure_cached``). ``transcribe_recording`` goes
+the other way, from a recording to its words. ``stitch`` concatenates clips for
+the shadowing layout. (The audio cache and the mp3 codec live in
 ``scripts.cache`` with the other persistence.)
 
 This module imports pydub/elevenlabs *lazily* (inside the functions that use
@@ -17,13 +18,28 @@ from __future__ import annotations
 import io
 import logging
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from .config import TTS_MODEL_ID
-from .model import ContentBlockedError, PlayableAudio, Register, Speech, Synthesiser
+from .config import (
+    STT_LANGUAGE,
+    STT_MAX_SPEAKERS,
+    STT_MODEL_ID,
+    STT_SECONDARY_LANGUAGES,
+    STT_TIMEOUT_SECONDS,
+    TTS_MODEL_ID,
+)
+from .model import (
+    ContentBlockedError,
+    PlayableAudio,
+    Register,
+    Speech,
+    SpokenWord,
+    Synthesiser,
+)
 
 if TYPE_CHECKING:
     from elevenlabs.client import ElevenLabs
@@ -34,8 +50,10 @@ __all__ = [
     "Quota",
     "get_quota",
     "list_voices",
+    "make_client",
     "make_synthesiser",
     "stitch",
+    "transcribe_recording",
     "voice_map",
 ]
 
@@ -60,6 +78,13 @@ class Quota:
         return chars <= self.remaining
 
 
+def make_client() -> ElevenLabs:
+    """Build the ElevenLabs client from ELEVENLABS_API_KEY (KeyError if unset)."""
+    from elevenlabs.client import ElevenLabs
+
+    return ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
+
+
 def get_quota() -> Quota | None:
     """Live ElevenLabs usage as a ``Quota``, or None if it can't be fetched.
 
@@ -67,10 +92,8 @@ def get_quota() -> Quota | None:
     error) so the dry-run report still prints its offline character/credit
     counts. Reads ELEVENLABS_API_KEY from the environment like the synthesiser.
     """
-    from elevenlabs.client import ElevenLabs
-
     try:
-        client = ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
+        client = make_client()
         sub = client.user.subscription.get()
         return Quota(sub.character_count, sub.character_limit, sub.tier)
     except Exception:  # best-effort resilience boundary: any failure hides quota
@@ -80,9 +103,7 @@ def get_quota() -> Quota | None:
 
 def list_voices() -> str:
     """Return a listing of all available ElevenLabs voices (to set in .env)."""
-    from elevenlabs.client import ElevenLabs
-
-    client = ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
+    client = make_client()
     response = client.voices.get_all()
     lines = []
     for voice in response.voices:
@@ -183,10 +204,34 @@ def make_synthesiser() -> Synthesiser:
     if either is absent — KeyError for the API key, ValueError naming the
     missing voice variables.
     """
-    from elevenlabs.client import ElevenLabs
-
-    client = ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
+    client = make_client()
     return ElevenLabsSynthesiser(client, voice_map(Register))
+
+
+def transcribe_recording(client: ElevenLabs, recording: Path) -> Sequence[SpokenWord]:
+    """Send a recording, audio or video, to ElevenLabs and return its words.
+
+    Never retried: a request that timed out may still have been billed.
+    """
+    from elevenlabs.types import SpeechToTextChunkResponseModel
+
+    with recording.open("rb") as file:
+        response = client.speech_to_text.convert(
+            model_id=STT_MODEL_ID,
+            file=file,
+            language_code=STT_LANGUAGE,
+            secondary_language_codes=list(STT_SECONDARY_LANGUAGES),
+            diarize=True,
+            num_speakers=STT_MAX_SPEAKERS,
+            tag_audio_events=False,
+            request_options={
+                "timeout_in_seconds": STT_TIMEOUT_SECONDS,
+                "max_retries": 0,
+            },
+        )
+    if not isinstance(response, SpeechToTextChunkResponseModel):
+        raise TypeError(f"expected one transcript, got {type(response).__name__}")
+    return response.words
 
 
 def stitch(clips: Iterable[PlayableAudio], pause_ms: int) -> PlayableAudio:

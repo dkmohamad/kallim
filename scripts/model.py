@@ -26,6 +26,7 @@ __all__ = [
     "Register",
     "Speaker",
     "Speech",
+    "SpokenWord",
     "Synthesiser",
     "TOPICS",
     "Utterance",
@@ -80,6 +81,19 @@ class PlayableAudio(Protocol):
     """
 
     def __add__(self, other: PlayableAudio) -> PlayableAudio: ...
+
+
+class SpokenWord(Protocol):
+    """One word of a transcribed recording, or the spacing between two.
+
+    ``speaker_id`` is None where the transcriber could not say who spoke.
+    """
+
+    @property
+    def text(self) -> str: ...
+
+    @property
+    def speaker_id(self) -> str | None: ...
 
 
 class Speech(Protocol):

@@ -49,7 +49,8 @@ lesson, stop and say so.
 
 Diarisation can swap the speakers, and every downstream judgement inherits the
 error: the student's broken attempts get attributed to the teacher and mined as
-authentic. Verify from the content, per the shared rules. Feminine address forms
+authentic. Verify from the content, per the shared rules. That includes
+`SPEAKER S?`, speech the transcriber could not attribute. Feminine address forms
 directed at the teacher (`تفهمينني`) confirm which voice is hers. Only then
 assign labels: `**المعلِّمة:**` and `**ديفيد:**`.
 

@@ -33,9 +33,9 @@ removes are all in README under *Output* and *Anki workflow*.
   lazy-import deviation list short.
 - **Attach the source recording to an ingested batch**, so a chunk can be
   drilled *and* heard in the voice that said it. Per-chunk clips are the harder
-  version and are not wanted yet: they need ASR plus forced alignment for
-  chunk-level timestamps, Arabic forced alignment is fiddly, and ElevenLabs is
-  TTS not STT — new infrastructure rather than a refactor. Revisit only if the
+  version and are not wanted yet: they need each vowelled chunk matched to the
+  transcript's unvowelled words, whose timings `transcribe` receives but doesn't
+  keep. That's new infrastructure rather than a refactor. Revisit only if the
   whole-file approach proves insufficient.
 - **Incremental output and Drive sync.** Every `kallim generate` writes a new
   timestamped `output/` directory even when one section changed, and getting it

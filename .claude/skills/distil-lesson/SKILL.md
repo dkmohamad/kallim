@@ -67,7 +67,8 @@ page with `include_transcript: true`.
 
 The raw transcript is `SPEAKER S1:` / `SPEAKER S2:`, unvowelled, with ASR
 errors. Verify who is who from the content, per the shared rules: the student
-is the one being corrected.
+is the one being corrected. Do the same for `SPEAKER S?`, speech the transcriber
+could not attribute.
 
 Expect junk: ASR bleed from unrelated recordings, mangled proper nouns
 (`جزار قباني` for `نزار قبّاني`), and stray English. Ignore it.

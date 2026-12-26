@@ -13,6 +13,7 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Shadow what I'm learning in Anki | `/shadow --anki` | The same, from the cards in learning or a young review, refreshed in place on Drive |
 | Listen to a lesson as a clean conversation | `/distil-lesson <recording>`, or `/distil-due` to pick the newest | An Arabic-only two-voice MP3 and a Notion page, plus vocab candidates from the lesson's corrections |
 | Read a lesson instead of relistening to it | `/clean-transcript <recording>` | A cleaned bilingual transcript, written back to Notion |
+| Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file in `transcripts/`, with each speaker marked |
 | Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Drill cards | `uv run kallim anki` | An Anki deck (`.apkg`) to import |
 
@@ -66,6 +67,9 @@ uv run kallim anki --no-audio                 # text-only cards, no API calls
 uv run kallim script scratch/damascus.md
 uv run kallim script scratch/damascus.md --render
 
+# A lesson recording, audio or video → raw transcript (bills ElevenLabs)
+uv run kallim transcribe lesson.mp4
+
 # The chunk bank
 uv run kallim harvest scratch/vocab_pairs.csv # dedup, id, validate, append, lint
 uv run kallim lint                            # or: uv run kallim lint egyptian.csv
@@ -75,6 +79,12 @@ uv run kallim tags                            # the registered topics
 uv run kallim prune                           # orphaned audio; --apply deletes
 uv run kallim voices                          # voice ids on your account
 ```
+
+`transcribe` writes to `transcripts/` by default, which is gitignored because
+lessons are private. It won't overwrite an existing transcript: use `--output`
+for another recording with the same name, or `--force` to pay again and replace
+it. `/distil-lesson` and `/clean-transcript` read the transcript from the
+lesson's Notion page, so paste it in there first.
 
 `--force` (on `generate`, `anki` and `script`) re-synthesises everything and
 bills it all again. It's almost never what you want: see

@@ -16,6 +16,7 @@ from scripts import (
     script,
     shadow,
     tags,
+    transcribe,
 )
 from scripts.config import CHUNKS_CSV, anki_collection
 
@@ -159,6 +160,22 @@ def main() -> None:
         help="Re-synthesise every clip even when it is cached",
     )
     shd.set_defaults(func=shadow.run)
+
+    trn = sub.add_parser(
+        "transcribe", help="Transcribe a lesson recording (audio or video)"
+    )
+    trn.add_argument("recording", help="Path to the recording")
+    trn.add_argument(
+        "--output",
+        "-o",
+        help="Transcript path (default: transcripts/<recording>-raw.md)",
+    )
+    trn.add_argument(
+        "--force",
+        action="store_true",
+        help="Transcribe again, and pay again, even when the transcript exists",
+    )
+    trn.set_defaults(func=transcribe.run)
 
     voices = sub.add_parser("voices", help="List available ElevenLabs voices")
     voices.set_defaults(func=generate.list_installed_voices)

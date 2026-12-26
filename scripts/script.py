@@ -21,7 +21,6 @@ section break. Page order is audio order — the whole point is following along.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,14 +28,13 @@ from typing import TYPE_CHECKING, cast
 
 from dotenv import load_dotenv
 
-from .audio import ElevenLabsSynthesiser, get_quota, voice_map
+from .audio import ElevenLabsSynthesiser, get_quota, make_client, voice_map
 from .cache import AudioCache, needs_synth
 from .config import SCRIPT_AUDIO_DIR, TTS_MODEL_ID
 from .model import PlayableAudio, Speaker, Synthesiser, spoken_text
 from .utils import content_hash, make_run_dir
 
 if TYPE_CHECKING:
-    from elevenlabs.client import ElevenLabs
     from pydub import AudioSegment
 
 __all__ = ["Line", "Marker", "Script", "run"]
@@ -263,7 +261,7 @@ def run(args: argparse.Namespace) -> str:
             + "\n\nDry run — nothing synthesised. Re-run with --render to build it."
         )
 
-    synth = ElevenLabsSynthesiser(_client(), voice_map(Speaker))
+    synth = ElevenLabsSynthesiser(make_client(), voice_map(Speaker))
     clips = synthesise(script.lines, synth, cache, force=args.force)
     track = stitch(script, clips)
 
@@ -274,13 +272,6 @@ def run(args: argparse.Namespace) -> str:
 
     secs = _duration_seconds(track)
     return f"Written:\n  {mp3}  ({secs // 60}m {secs % 60:02d}s)\n  {txt}"
-
-
-def _client() -> ElevenLabs:
-    """The ElevenLabs client, built from the environment."""
-    from elevenlabs.client import ElevenLabs
-
-    return ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
 
 
 def _export(track: PlayableAudio, path: Path) -> None:

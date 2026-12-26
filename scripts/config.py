@@ -12,6 +12,12 @@ __all__ = [
     "SCRATCH_DIR",
     "SCRIPT_AUDIO_DIR",
     "SHADOW_AUDIO_DIR",
+    "STT_LANGUAGE",
+    "STT_MAX_SPEAKERS",
+    "STT_MODEL_ID",
+    "STT_SECONDARY_LANGUAGES",
+    "STT_TIMEOUT_SECONDS",
+    "TRANSCRIPTS_DIR",
     "TTS_MODEL_ID",
     "VOCAB_PAIRS_CSV",
     "anki_collection",
@@ -23,10 +29,22 @@ __all__ = [
 # lives here once rather than as a literal in each.
 TTS_MODEL_ID = "eleven_multilingual_v2"
 
+# How a lesson recording is transcribed. Lessons are in Arabic with some English,
+# and ElevenLabs is more accurate on mixed speech when told both languages.
+STT_MODEL_ID = "scribe_v3"
+STT_LANGUAGE = "ar"
+STT_SECONDARY_LANGUAGES = ("en",)
+# A lesson is one teacher and one student. Without a limit, one of them can come
+# back as two speakers part-way through.
+STT_MAX_SPEAKERS = 2
+# An hour-long recording can take longer than the client's four-minute default.
+STT_TIMEOUT_SECONDS = 1800
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 AUDIO_DIR = PROJECT_ROOT / "audio"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 SCRATCH_DIR = PROJECT_ROOT / "scratch"  # gitignored; transient working files
+TRANSCRIPTS_DIR = PROJECT_ROOT / "transcripts"  # gitignored; private lessons
 CHUNKS_CSV = PROJECT_ROOT / "chunks.csv"
 
 # The Egyptian bank, frozen and out of the default scope. Its job is reception —
