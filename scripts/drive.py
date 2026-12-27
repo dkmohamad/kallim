@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Self
 
-from requests import Session
+from requests import Response, Session
 
-from .lesson import Lesson, LessonId, Part
+from .lesson import Lesson, LessonId, Part, Status
 
 __all__ = ["DriveStorage", "make_drive_storage"]
 
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 _FILES_URL = "https://www.googleapis.com/drive/v3/files"
 _UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 _FOLDER = "application/vnd.google-apps.folder"
+_DOC = "application/vnd.google-apps.document"
 _CHUNK_BYTES = 8 * 1024 * 1024
 _TIMEOUT_SECONDS = 300
 _ALL_DRIVES = {"supportsAllDrives": "true"}
@@ -35,11 +36,8 @@ _ALL_DRIVES = {"supportsAllDrives": "true"}
 # Meet writes 2026/12/27 in a folder's name; one made by hand has 2026-12-27.
 _DATE_RE = re.compile(r"(\d{4})[/-](\d{2})[/-](\d{2})")
 
-# A part kallim saved: a date, then the part's name.
-_SAVED_RE = re.compile(r"\d{4}-\d{2}-\d{2} (.+)")
-
-# What each part is called after its lesson's date. The recording is missing
-# because it keeps whatever name it arrived with.
+# What each part is called. The recording is missing because it keeps whatever name
+# it arrived with.
 _NAMES = {
     Part.AUDIO: "audio.mp3",
     Part.RAW: "raw transcript.txt",
@@ -47,6 +45,10 @@ _NAMES = {
     Part.CONVERSATION: "conversation.mp3",
     Part.NOTES: "NOTES.txt",
 }
+
+# The lesson's date and status, one "name: value" to a line.
+_METADATA = "METADATA.txt"
+_STATUS_RE = re.compile(r"^status:[ \t]*(.*?)\s*$", re.MULTILINE | re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,16 +72,22 @@ class _File:
         )
 
     @property
-    def part(self) -> Part | None:
-        """The part kallim saved this as, whatever date it was saved under.
+    def key(self) -> str:
+        """The name to compare, the same for a text file and a Google Doc made of it."""
+        name = self.name.casefold()
+        if self.mime_type == _DOC:
+            return name.removesuffix(".txt") + ".txt"
+        return name
 
-        A folder's date can be corrected later, and what was already made and
-        paid for still counts.
-        """
-        saved = _SAVED_RE.fullmatch(self.name)
-        if saved is None:
-            return None
-        return next((part for part, name in _NAMES.items() if name == saved[1]), None)
+    @property
+    def part(self) -> Part | None:
+        """The part this is named as, if it is one kallim saves."""
+        return next((p for p, n in _NAMES.items() if n.casefold() == self.key), None)
+
+    @property
+    def is_metadata(self) -> bool:
+        """Whether this holds the lesson's status."""
+        return self.key == _METADATA.casefold()
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,9 +109,23 @@ class _Folder:
         except ValueError as error:
             raise ValueError(f"bad date in {self.name!r}: {error}") from None
 
-    def name_of(self, part: Part) -> str:
-        """What a part made by kallim is called in this folder."""
-        return f"{self.date} {_NAMES[part]}"
+    @property
+    def metadata(self) -> _File | None:
+        """The file that holds the lesson's status, once it has one."""
+        return next((file for file in self.files if file.is_metadata), None)
+
+    def check(self) -> None:
+        """Raise ValueError if one of kallim's files is there twice or is a Google Doc.
+
+        Either comes from editing one by hand, and leaves no telling what it says.
+        """
+        ours = [file for file in self.files if file.part or file.is_metadata]
+        keys = [file.key for file in ours]
+        for file in ours:
+            if keys.count(file.key) > 1:
+                raise ValueError(f"more than one {file.name} in {self.name!r}")
+            if file.mime_type == _DOC:
+                raise ValueError(f"{file.name} in {self.name!r} is a Google Doc")
 
     def parts(self) -> dict[Part, _File]:
         """The file for each part the folder holds.
@@ -117,14 +139,14 @@ class _Folder:
             parts[Part.RECORDING] = recordings[0]
         return parts
 
-    def as_lesson(self) -> Lesson:
+    def as_lesson(self, status: Status) -> Lesson:
         """The lesson this folder holds.
 
         Raises:
             ValueError: If it has no real date, or two recordings and nothing made
                 from either, since the wrong one would be paid for.
         """
-        lesson = Lesson(LessonId(self.id), self.date, frozenset(self.parts()))
+        lesson = Lesson(LessonId(self.id), self.date, frozenset(self.parts()), status)
         if len(self._recordings()) > 1 and not lesson.parts:
             raise ValueError(f"more than one recording in {self.name!r}")
         return lesson
@@ -153,7 +175,8 @@ class DriveStorage:
         found: list[Lesson] = []
         for folder in self._folders():
             try:
-                found.append(folder.as_lesson())
+                folder.check()
+                found.append(folder.as_lesson(self._status(folder)))
             except ValueError as error:
                 logger.warning("Skipped: %s", error)
         return found
@@ -164,40 +187,77 @@ class DriveStorage:
         file = folder.parts().get(part)
         if file is None:
             raise LookupError(f"no {part} in {folder.name!r}")
-        with self._http.get(
-            f"{_FILES_URL}/{file.id}",
-            params={**_ALL_DRIVES, "alt": "media"},
-            stream=True,
-            timeout=_TIMEOUT_SECONDS,
-        ) as reply:
-            reply.raise_for_status()
-            with path.open("wb") as handle:
-                for chunk in reply.iter_content(_CHUNK_BYTES):
-                    handle.write(chunk)
-        _check_whole(path, file.md5, f"download {file.name} again")
+        with self._open(file) as reply, path.open("wb") as handle:
+            for chunk in reply.iter_content(_CHUNK_BYTES):
+                handle.write(chunk)
+        with path.open("rb") as handle:
+            copied = hashlib.file_digest(handle, "md5").hexdigest()
+        if copied != file.md5:
+            raise OSError(f"{path} does not match {file.name}: download it again")
 
     def save(self, lesson_id: LessonId, part: Part, path: Path) -> None:
         """Upload a part under its proper name, and check that it arrived whole."""
         folder = self._folder(lesson_id)
-        name = folder.name_of(part)
-        if part in folder.parts():
-            raise FileExistsError(f"{folder.name} already has {name}")
-        start = self._http.post(
-            _UPLOAD_URL,
+        old = folder.parts().get(part)
+        if old and part is not Part.NOTES:
+            raise FileExistsError(f"{folder.name} already has {old.name}")
+        self._upload(folder, _NAMES[part], path.read_bytes(), old)
+
+    def set_status(self, lesson_id: LessonId, status: Status) -> None:
+        """Write the lesson's metadata file, replacing the one there."""
+        folder = self._folder(lesson_id)
+        text = f"date: {folder.date}\nstatus: {status}\n"
+        self._upload(folder, _METADATA, text.encode(), folder.metadata)
+
+    def _status(self, folder: _Folder) -> Status:
+        """The status in the folder's metadata (ValueError if there isn't just one)."""
+        if folder.metadata is None:
+            return Status.WAITING
+        with self._open(folder.metadata) as reply:
+            found = _STATUS_RE.findall(reply.content.decode("utf-8-sig"))
+        try:
+            [status] = found
+            return Status(status.lower())
+        except ValueError:
+            known = ", ".join(Status)
+            raise ValueError(
+                f"{folder.name!r} needs one status line, with one of: {known}"
+            ) from None
+
+    def _open(self, file: _File) -> Response:
+        reply = self._http.get(
+            f"{_FILES_URL}/{file.id}",
+            params={**_ALL_DRIVES, "alt": "media"},
+            stream=True,
+            timeout=_TIMEOUT_SECONDS,
+        )
+        reply.raise_for_status()
+        return reply
+
+    def _upload(
+        self, folder: _Folder, name: str, content: bytes, old: _File | None
+    ) -> None:
+        start = self._http.request(
+            "PATCH" if old else "POST",
+            f"{_UPLOAD_URL}/{old.id}" if old else _UPLOAD_URL,
             params={
                 **_ALL_DRIVES,
                 "uploadType": "resumable",
                 "fields": "md5Checksum",
             },
-            json={"name": name, "parents": [lesson_id]},
+            json={} if old else {"name": name, "parents": [folder.id]},
             timeout=_TIMEOUT_SECONDS,
         )
         start.raise_for_status()
         done = self._http.put(
-            start.headers["Location"], data=path.read_bytes(), timeout=_TIMEOUT_SECONDS
+            start.headers["Location"], data=content, timeout=_TIMEOUT_SECONDS
         )
         done.raise_for_status()
-        _check_whole(path, done.json()["md5Checksum"], f"delete {name} from Drive")
+        if done.json()["md5Checksum"] != hashlib.md5(content).hexdigest():
+            # Never the notes, which may be the owner's own words.
+            keep = old and name != _METADATA
+            remedy = "push it again" if keep else "delete it from Drive, then push"
+            raise OSError(f"{name} does not match its copy: {remedy}")
 
     def _folder(self, lesson_id: LessonId) -> _Folder:
         for folder in self._folders():
@@ -236,10 +296,3 @@ class DriveStorage:
 def make_drive_storage() -> DriveStorage:
     """The lessons in the drive named by DRIVE_ID (KeyError if unset)."""
     return DriveStorage(Session(), os.environ["DRIVE_ID"])
-
-
-def _check_whole(path: Path, expected: str | None, remedy: str) -> None:
-    with path.open("rb") as handle:
-        actual = hashlib.file_digest(handle, "md5").hexdigest()
-    if actual != expected:
-        raise OSError(f"{path} does not match its copy in Drive: {remedy}")

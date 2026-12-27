@@ -25,21 +25,24 @@ def video(tmp_path: Path) -> Path:
 
 
 def test_extract_audio_should_write_an_mp3(video: Path, tmp_path: Path) -> None:
-    """A whole recording gives an MP3 as long as it is."""
+    """A whole recording gives an MP3 as long as it is, titled by its file name."""
     output = tmp_path / "lesson.mp3"
 
     extract_audio(video, output)
 
     probe = subprocess.run(
         [
-            *("ffprobe", "-v", "error", "-show_entries", "format=duration"),
-            *("-of", "csv=p=0", str(output)),
+            *("ffprobe", "-v", "error"),
+            *("-show_entries", "format=duration:format_tags=title"),
+            *("-of", "default=noprint_wrappers=1:nokey=1", str(output)),
         ],
         check=True,
         capture_output=True,
         text=True,
     )
-    assert float(probe.stdout) == pytest.approx(5, abs=0.2)
+    duration, title = probe.stdout.split()
+    assert float(duration) == pytest.approx(5, abs=0.2)
+    assert title == "lesson"
 
 
 def test_extract_audio_should_fail_on_a_damaged_recording(

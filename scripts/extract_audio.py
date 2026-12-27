@@ -29,6 +29,8 @@ def extract_audio(recording: Path, output: Path) -> None:
             *("ffmpeg", "-nostdin", "-y", "-loglevel", "error"),
             *("-i", str(recording)),
             *("-vn", "-ac", _CHANNELS, "-b:a", _BITRATE),
+            # What a phone's player shows: in storage every lesson has the same name.
+            *("-metadata", f"title={output.stem}"),
             str(output),
         ],
         stderr=subprocess.PIPE,

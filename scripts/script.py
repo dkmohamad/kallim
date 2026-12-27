@@ -96,13 +96,14 @@ class Line:
 
 @dataclass(frozen=True, slots=True)
 class Script:
-    """The sentences of a clean transcript, section by section, in order."""
+    """A clean transcript's title and its sentences, section by section, in order."""
 
+    title: str
     sections: Sequence[Sequence[Line]]
 
     @classmethod
     def parse(cls, text: str) -> Script:
-        """Read a clean transcript, leaving out its title, headings and notes.
+        """Read a clean transcript, leaving out its headings and notes.
 
         Strict on purpose: this is about to be paid for, and a sentence dropped or
         said in the wrong voice isn't noticed until someone listens to it.
@@ -115,7 +116,7 @@ class Script:
         title, *sections = _SECTION_BREAK.split(text.strip())
         if not sections:
             raise ValueError("no sentences to voice")
-        _check_title(title)
+        name = _title(title)
         spoken = [
             _lines(section)
             for section in sections
@@ -123,7 +124,7 @@ class Script:
         ]
         if not spoken:
             raise ValueError("no sentences to voice")
-        return cls(spoken)
+        return cls(name, spoken)
 
     @property
     def lines(self) -> list[Line]:
@@ -197,7 +198,9 @@ def run(args: argparse.Namespace) -> str:
     clips = synthesise(script.lines, synth, cache, force=args.force)
     track = cast("AudioSegment", stitch(script, clips))
     mp3 = transcript.with_name(transcript.stem + CONVERSATION_SUFFIX)
-    track.export(str(mp3), format="mp3", bitrate="128k")
+    # What a phone's player shows, since every lesson's file has the same name.
+    tags = {"title": f"{transcript.stem} {script.title}"}
+    track.export(str(mp3), format="mp3", bitrate="128k", tags=tags)
     minutes, seconds = divmod(len(track) // 1000, 60)
     return f"{report}\n\nWritten: {mp3}  ({minutes}m {seconds:02d}s)"
 
@@ -217,24 +220,28 @@ def _report(script: Script, clips: int, cost: int, quota: Quota | None) -> str:
     )
 
 
-def _check_title(block: str) -> None:
-    title, *rest = block.split(_SENTENCE_BREAK)
-    _check_heading(title)
+def _title(block: str) -> str:
+    """The Arabic title, once nothing but the date is found beneath it."""
+    first, *rest = block.split(_SENTENCE_BREAK)
+    title = _heading(first)
     for paragraph in rest:
         if not paragraph.startswith(_DATE_FIELD) or "\n" in paragraph.strip():
             raise ValueError(f"expected two blank lines before: {paragraph!r}")
+    return title
 
 
-def _check_heading(paragraph: str) -> None:
+def _heading(paragraph: str) -> str:
+    """The Arabic line of a title or heading."""
     heading = _arabic(paragraph)
     if _SENTENCE_END.search(heading):
         raise ValueError(f"expected a heading, but this is a sentence: {heading!r}")
+    return heading
 
 
 def _lines(section: str) -> list[Line]:
     """The sentences under one heading, each said by whoever's turn it is."""
-    heading, *sentences = section.strip().split(_SENTENCE_BREAK)
-    _check_heading(heading)
+    first, *sentences = section.strip().split(_SENTENCE_BREAK)
+    heading = _heading(first)
     if not sentences:
         raise ValueError(f"no sentences under: {heading!r}")
     lines: list[Line] = []

@@ -24,6 +24,7 @@ __all__ = [
     "LessonId",
     "LessonStorage",
     "Part",
+    "Status",
     "fetch",
     "push",
     "run_fetch",
@@ -44,6 +45,15 @@ class Part(StrEnum):
     NOTES = "notes"
 
 
+class Status(StrEnum):
+    """Where a lesson has got to."""
+
+    WAITING = "waiting"
+    DONE = "done"
+    FAILED = "failed"
+    NOT_A_LESSON = "not a lesson"
+
+
 # What a part's file name ends with in the local folder, after the lesson's date.
 _SUFFIXES = {
     Part.RECORDING: ".recording",
@@ -58,14 +68,13 @@ _SUFFIXES = {
 # paid for twice.
 _SOURCES = (Part.TRANSCRIPT, Part.RAW, Part.AUDIO, Part.RECORDING)
 
-# What was paid for goes first, with the transcript the conversation was made from,
-# and the notes last, because they mark the lesson as dealt with.
+# What was paid for goes first, with the transcript the conversation was made from.
+# The recording is already there.
 _PUSH_ORDER = (
     Part.RAW,
     Part.TRANSCRIPT,
     Part.CONVERSATION,
     Part.AUDIO,
-    Part.RECORDING,
     Part.NOTES,
 )
 
@@ -77,11 +86,12 @@ class Lesson:
     id: LessonId
     date: datetime.date
     parts: frozenset[Part]
+    status: Status
 
     @property
     def is_waiting(self) -> bool:
-        """Something to work from, and no notes to say it has been dealt with."""
-        return not self.parts.isdisjoint(_SOURCES) and Part.NOTES not in self.parts
+        """Something to work from, and not yet dealt with."""
+        return self.status is Status.WAITING and not self.parts.isdisjoint(_SOURCES)
 
     @property
     def source(self) -> Part:
@@ -109,13 +119,26 @@ class LessonStorage(Protocol):
         ...
 
     def save(self, lesson_id: LessonId, part: Part, path: Path) -> None:
-        """Keep a local file as a part (FileExistsError if there is one)."""
+        """Keep a local file as a part.
+
+        Notes replace the ones there. Any other part that is already there is a
+        FileExistsError.
+        """
+        ...
+
+    def set_status(self, lesson_id: LessonId, status: Status) -> None:
+        """Record where the lesson has got to."""
         ...
 
 
 def fetch(storage: LessonStorage, lesson: Lesson, folder: Path) -> Path:
-    """Copy what there is to work from into the folder, and return its path."""
+    """Copy what there is to work from into the folder, and return its path.
+
+    Notes already written about the lesson come too, so they can be added to.
+    """
     folder.mkdir(parents=True, exist_ok=True)
+    if Part.NOTES in lesson.parts:
+        storage.load(lesson.id, Part.NOTES, lesson.path(Part.NOTES, folder))
     path = lesson.path(lesson.source, folder)
     storage.load(lesson.id, lesson.source, path)
     return path
@@ -125,6 +148,7 @@ def push(storage: LessonStorage, lesson: Lesson, folder: Path) -> list[Part]:
     """Save every new file in the folder to storage, and return the parts saved.
 
     A part already in storage is left as it is, so this can be run after each step.
+    The notes are the exception: they were fetched to be added to.
 
     Raises:
         ValueError: If the transcript can't be voiced, since it couldn't be replaced
@@ -132,11 +156,11 @@ def push(storage: LessonStorage, lesson: Lesson, folder: Path) -> list[Part]:
             it would be lost.
     """
     here = [part for part in _PUSH_ORDER if lesson.path(part, folder).exists()]
-    new = [part for part in here if part not in lesson.parts]
+    new = [p for p in here if p not in lesson.parts or p is Part.NOTES]
     # Before the checks, so that a refused push never costs the paid transcript.
     if Part.RAW in new:
         storage.save(lesson.id, Part.RAW, lesson.path(Part.RAW, folder))
-    strays = set(folder.iterdir()) - {lesson.path(part, folder) for part in here}
+    strays = set(folder.iterdir()) - {lesson.path(part, folder) for part in Part}
     if strays:
         names = ", ".join(sorted(path.name for path in strays))
         raise ValueError(f"not part of the {lesson.date} lesson: {names}")
@@ -164,14 +188,20 @@ def run_fetch(storage: LessonStorage, _args: argparse.Namespace) -> str:
     lesson, *rest = waiting
     folder = TRANSCRIPTS_DIR / lesson.id
     fetched = fetch(storage, lesson, folder)
+    made = (Part.RAW, Part.TRANSCRIPT, Part.CONVERSATION)
+    if lesson.source in made:
+        made = made[made.index(lesson.source) + 1 :]
     return "\n".join(
         [
             f"Fetched the {lesson.source}: {fetched}",
             f"Folder: {folder}",
             *(
                 f"  {part}: {lesson.path(part, folder)}"
-                for part in (Part.RAW, Part.TRANSCRIPT, Part.CONVERSATION, Part.NOTES)
+                for part in made
+                if part not in lesson.parts
             ),
+            f"  {Part.NOTES}: {lesson.path(Part.NOTES, folder)}"
+            + (" (add to what is there)" if Part.NOTES in lesson.parts else ""),
             f"Already in storage: {', '.join(sorted(lesson.parts))}",
             f"Still waiting after this one: {len(rest)}",
         ]
@@ -179,10 +209,11 @@ def run_fetch(storage: LessonStorage, _args: argparse.Namespace) -> str:
 
 
 def run_push(storage: LessonStorage, args: argparse.Namespace) -> str:
-    """Push the new files in a folder that ``fetch`` made.
+    """Push the new files in a folder that ``fetch`` made, then any status given.
 
     Raises:
         LookupError: If the folder isn't one of the lessons in storage.
+        ValueError: If the lesson is called done with no conversation saved.
     """
     setup_logging()
     folder = Path(args.folder).resolve()
@@ -194,10 +225,17 @@ def run_push(storage: LessonStorage, args: argparse.Namespace) -> str:
     kept = [
         part
         for part in Part
-        if part in lesson.parts and lesson.path(part, folder).exists()
+        if part in lesson.parts
+        and part not in pushed
+        and lesson.path(part, folder).exists()
     ]
     if kept:
         done += f" Already in storage, not replaced: {', '.join(kept)}."
-    if Part.NOTES in lesson.parts.union(pushed):
-        return done
-    return f"{done} The lesson is still waiting, because it has no notes."
+    # Last, because it says that everything else is safe.
+    if args.status:
+        saved = lesson.parts.union(pushed)
+        if args.status == Status.DONE and Part.CONVERSATION not in saved:
+            raise ValueError(f"{done} Not done: it has no conversation.")
+        storage.set_status(lesson.id, Status(args.status))
+        return f"{done} Status: {args.status}."
+    return f"{done} Status unchanged: {lesson.status}."

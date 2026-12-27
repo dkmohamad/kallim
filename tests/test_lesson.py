@@ -9,7 +9,16 @@ import pytest
 
 from scripts import lesson as lesson_module
 from scripts import transcribe as transcribe_module
-from scripts.lesson import Lesson, LessonId, Part, fetch, push, run_fetch, run_push
+from scripts.lesson import (
+    Lesson,
+    LessonId,
+    Part,
+    Status,
+    fetch,
+    push,
+    run_fetch,
+    run_push,
+)
 from scripts.transcribe import transcribe
 
 
@@ -25,8 +34,12 @@ Yes.
 """
 
 
-def _lesson(*parts: Part, date: str = "2026-12-16") -> Lesson:
-    return Lesson(LessonId(date), datetime.date.fromisoformat(date), frozenset(parts))
+def _lesson(
+    *parts: Part, date: str = "2026-12-16", status: Status = Status.WAITING
+) -> Lesson:
+    return Lesson(
+        LessonId(date), datetime.date.fromisoformat(date), frozenset(parts), status
+    )
 
 
 class _MemoryStorage:
@@ -36,6 +49,7 @@ class _MemoryStorage:
         self._lessons = lessons
         self._refuses = refuses
         self.saved: dict[Part, str] = {}
+        self.status: Status | None = None
 
     def lessons(self) -> list[Lesson]:
         return list(self._lessons)
@@ -48,20 +62,23 @@ class _MemoryStorage:
             raise OSError(f"can't save {part}")
         self.saved[part] = path.read_text(encoding="utf-8")
 
+    def set_status(self, lesson_id: LessonId, status: Status) -> None:
+        self.status = status
 
-def test_lesson_should_wait_until_it_has_notes() -> None:
-    """A lesson is picked up once recorded, and dropped once it has notes.
 
-    A lesson that failed has notes too, or it would be paid for every day. One
+def test_lesson_should_wait_until_it_has_a_status() -> None:
+    """A lesson is picked up once recorded, and dropped once it is dealt with.
+
+    A lesson that failed is dealt with too, or it would be paid for every day. One
     that got part-way is still waiting, even if its recording has been deleted, and
-    a transcript alone can still be voiced.
+    a transcript alone can still be voiced. Notes are free text and decide nothing.
     """
     assert _lesson(Part.RECORDING).is_waiting
-    assert _lesson(Part.RAW).is_waiting
-    assert _lesson(Part.RAW, Part.TRANSCRIPT).is_waiting
-    assert not _lesson(Part.RECORDING, Part.NOTES).is_waiting
-    assert not _lesson().is_waiting
+    assert _lesson(Part.RAW, Part.NOTES).is_waiting
     assert _lesson(Part.TRANSCRIPT).is_waiting
+    assert not _lesson(Part.RECORDING, status=Status.DONE).is_waiting
+    assert not _lesson(Part.RECORDING, status=Status.FAILED).is_waiting
+    assert not _lesson(Part.NOTES).is_waiting
 
 
 @pytest.mark.parametrize(
@@ -95,7 +112,7 @@ def test_fetch_command_should_take_the_oldest_lesson_waiting(
     storage = _MemoryStorage(
         _lesson(Part.RECORDING, date="2026-12-20"),
         _lesson(Part.RECORDING, date="2026-12-10"),
-        _lesson(Part.RECORDING, Part.NOTES, date="2026-12-01"),
+        _lesson(Part.RECORDING, date="2026-12-01", status=Status.DONE),
     )
 
     said = run_fetch(storage, argparse.Namespace())
@@ -134,7 +151,7 @@ def test_push_should_keep_only_what_is_new(tmp_path: Path) -> None:
 def test_push_should_refuse_a_transcript_that_cannot_be_voiced(
     text: str, tmp_path: Path
 ) -> None:
-    """It is refused while it can still be put right, before the notes close it."""
+    """It is refused while it can still be put right, before it is marked done."""
     (tmp_path / "2026-12-16.txt").write_text(text, encoding="utf-8")
     (tmp_path / "2026-12-16-notes.txt").write_text("Processed.", encoding="utf-8")
     storage = _MemoryStorage()
@@ -145,20 +162,79 @@ def test_push_should_refuse_a_transcript_that_cannot_be_voiced(
     assert storage.saved == {}
 
 
-def test_push_command_should_say_whether_the_lesson_is_still_waiting(
+def test_push_command_should_set_the_status_only_when_told(tmp_path: Path) -> None:
+    """Pushing part-way through leaves the lesson waiting, and says so."""
+    folder = tmp_path / "2026-12-16"
+    folder.mkdir()
+    storage = _MemoryStorage(_lesson(Part.RAW, Part.CONVERSATION))
+
+    said = run_push(storage, argparse.Namespace(folder=str(folder), status=None))
+
+    assert "Status unchanged: waiting" in said
+    assert storage.status is None
+
+    run_push(storage, argparse.Namespace(folder=str(folder), status="done"))
+
+    assert storage.status is Status.DONE
+
+
+def test_push_command_should_not_set_the_status_when_a_save_fails(
     tmp_path: Path,
 ) -> None:
-    """Forgetting the notes is pointed out, since the lesson would come back."""
+    """A lesson marked done with its audio unsaved would never be looked at again."""
+    folder = tmp_path / "2026-12-16"
+    folder.mkdir()
+    (folder / "2026-12-16-conversation.mp3").write_text("paid for", encoding="utf-8")
+    storage = _MemoryStorage(_lesson(Part.RAW), refuses=Part.CONVERSATION)
+
+    with pytest.raises(OSError, match="can't save"):
+        run_push(storage, argparse.Namespace(folder=str(folder), status="done"))
+
+    assert storage.status is None
+
+
+def test_push_command_should_not_call_a_lesson_done_without_its_conversation(
+    tmp_path: Path,
+) -> None:
+    """It would never be picked up again, and nobody would know why."""
     folder = tmp_path / "2026-12-16"
     folder.mkdir()
     storage = _MemoryStorage(_lesson(Part.RAW))
-    args = argparse.Namespace(folder=str(folder))
 
-    assert "still waiting" in run_push(storage, args)
+    with pytest.raises(ValueError, match="no conversation"):
+        run_push(storage, argparse.Namespace(folder=str(folder), status="done"))
+    assert storage.status is None
 
-    (folder / "2026-12-16-notes.txt").write_text("Not a lesson.", encoding="utf-8")
+    run_push(storage, argparse.Namespace(folder=str(folder), status="failed"))
+    assert storage.status is Status.FAILED
 
-    assert run_push(storage, args) == "Pushed: notes."
+
+def test_fetch_command_should_not_ask_for_what_is_already_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A path for a conversation already saved would invite paying for another."""
+    monkeypatch.setattr(lesson_module, "TRANSCRIPTS_DIR", tmp_path)
+    storage = _MemoryStorage(_lesson(Part.TRANSCRIPT, Part.CONVERSATION, Part.NOTES))
+
+    said = run_fetch(storage, argparse.Namespace())
+
+    assert "-conversation.mp3" not in said
+    assert "-raw.txt" not in said
+    assert "-notes.txt (add to what is there)" in said
+
+
+def test_notes_should_be_fetched_and_pushed_back(tmp_path: Path) -> None:
+    """What the owner wrote in the notes is there to add to, and isn't lost."""
+    lesson = _lesson(Part.RAW, Part.NOTES)
+    storage = _MemoryStorage(lesson)
+
+    fetch(storage, lesson, tmp_path)
+    notes = lesson.path(Part.NOTES, tmp_path)
+    with notes.open("a", encoding="utf-8") as file:
+        file.write(", and more")
+
+    assert push(storage, lesson, tmp_path) == [Part.NOTES]
+    assert storage.saved == {Part.NOTES: "notes of 2026-12-16, and more"}
 
 
 def test_push_command_should_refuse_a_folder_that_is_not_a_lesson(
@@ -166,7 +242,9 @@ def test_push_command_should_refuse_a_folder_that_is_not_a_lesson(
 ) -> None:
     """A mistyped folder is an error, not an empty success."""
     with pytest.raises(LookupError, match="no lesson in storage"):
-        run_push(_MemoryStorage(), argparse.Namespace(folder=str(tmp_path)))
+        run_push(
+            _MemoryStorage(), argparse.Namespace(folder=str(tmp_path), status=None)
+        )
 
 
 def _write_all(lesson: Lesson, folder: Path) -> None:
@@ -185,14 +263,6 @@ def test_push_should_save_what_was_paid_for_first(tmp_path: Path) -> None:
         push(storage, lesson, tmp_path)
 
     assert set(storage.saved) == {Part.RAW, Part.TRANSCRIPT, Part.CONVERSATION}
-
-
-def test_push_should_save_the_notes_last(tmp_path: Path) -> None:
-    """Notes mark a lesson as dealt with, so everything else is safe first."""
-    lesson = _lesson(Part.RECORDING)
-    _write_all(lesson, tmp_path)
-
-    assert push(_MemoryStorage(), lesson, tmp_path)[-1] is Part.NOTES
 
 
 def test_push_should_refuse_a_file_it_does_not_know(tmp_path: Path) -> None:
@@ -217,7 +287,7 @@ def test_push_command_should_say_what_was_not_replaced(tmp_path: Path) -> None:
     (folder / "2026-12-16-conversation.mp3").write_text("paid for", encoding="utf-8")
     storage = _MemoryStorage(_lesson(Part.RAW, Part.CONVERSATION))
 
-    said = run_push(storage, argparse.Namespace(folder=str(folder)))
+    said = run_push(storage, argparse.Namespace(folder=str(folder), status=None))
 
     assert "not replaced: conversation" in said
     assert storage.saved == {}

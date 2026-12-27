@@ -11,11 +11,12 @@ from typing import cast
 
 import pytest
 from pydub import AudioSegment
+from pydub.utils import mediainfo
 
 from scripts import script as script_module
 from scripts.audio import Quota
 from scripts.cache import AudioCache
-from scripts.lesson import Lesson, LessonId, Part
+from scripts.lesson import Lesson, LessonId, Part, Status
 from scripts.model import PlayableAudio, Register, Speaker, Speech, Utterance
 from scripts.script import Line, Script, run, stitch, synthesise
 
@@ -212,15 +213,20 @@ def _args(transcript: Path, *, render: bool) -> argparse.Namespace:
 
 
 def test_run_should_write_the_mp3_where_push_looks_for_it(transcript: Path) -> None:
-    """The two agree on the name, and nothing is made without ``--render``."""
-    lesson = Lesson(LessonId("lesson"), datetime.date(2026, 12, 16), frozenset())
+    """The two agree on the name, and nothing is made without ``--render``.
+
+    In storage every lesson's MP3 has the same name, so its title says which it is.
+    """
+    lesson = Lesson(
+        LessonId("lesson"), datetime.date(2026, 12, 16), frozenset(), Status.WAITING
+    )
     mp3 = lesson.path(Part.CONVERSATION, transcript.parent)
 
     run(_args(transcript, render=False))
     assert not mp3.exists()
 
     run(_args(transcript, render=True))
-    assert mp3.exists()
+    assert mediainfo(str(mp3))["TAG"]["title"] == "2026-12-16 الدَّرْسُ"
 
 
 def test_run_should_not_start_what_the_quota_cannot_finish(

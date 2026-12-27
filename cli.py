@@ -231,6 +231,11 @@ def _add_lesson_commands(add_parser: Callable[..., argparse.ArgumentParser]) -> 
         "push", help="Save a fetched lesson's new files to shared storage (cloud only)"
     )
     psh.add_argument("folder", help="The folder that `fetch` made")
+    psh.add_argument(
+        "--status",
+        choices=[status.value for status in lesson.Status],
+        help="Record where the lesson has got to, once everything is saved",
+    )
     psh.set_defaults(func=_with_drive(lesson.run_push))
 
 

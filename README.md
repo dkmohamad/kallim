@@ -19,12 +19,27 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Drill cards | `uv run kallim anki` | An Anki deck (`.apkg`) to import |
 
-The daily task leaves a `NOTES.txt` in each lesson it has dealt with, saying
-whether it was processed and anything that went wrong. To have one done again,
-delete its notes, its clean transcript and its conversation MP3. The raw
-transcript is reused, and a lesson without one is paid for again. To have only the
-conversation voiced again, delete just its notes and its conversation MP3. A folder with no date, or with two
-recordings and nothing made from them yet, is skipped without notes.
+The files in a lesson's folder have plain names (`transcript.txt`,
+`conversation.mp3`), because the folder says which lesson it is. Two of them are
+about the lesson:
+
+- **`METADATA.txt`** has the lesson's status, and the date copied from the folder's
+  name. The status is `waiting`, `done`, `failed` or `not a lesson`. The daily task
+  sets it, and takes the oldest lesson that is waiting. A lesson without this file
+  is waiting.
+- **`NOTES.txt`** is free text. The task writes what was unclear or went wrong, and
+  adds to anything you have already written there.
+
+Edit either as plain text: opened with Google Docs, it can become a second file.
+
+To have a lesson done again, delete its `METADATA.txt`, its clean transcript and its
+conversation MP3. To have only the conversation voiced again, keep the transcript.
+The raw transcript is reused, and a lesson without one is paid for again.
+
+A folder is skipped, and the task's report says why, if it has no date, a
+`METADATA.txt` without exactly one of those statuses, two copies of one of these
+files, a Google Doc in place of one, or two recordings and nothing made from them
+yet.
 
 Two words mean one thing each here:
 
@@ -83,6 +98,7 @@ uv run kallim transcribe lesson.mp4
 # A lesson in the shared drive (only in the cloud environment)
 uv run kallim fetch                           # oldest waiting lesson → a local folder
 uv run kallim push <folder>                   # its new files → the lesson's own folder
+uv run kallim push <folder> --status done     # the same, then set its status
 
 # The chunk bank
 uv run kallim harvest scratch/vocab_pairs.csv # dedup, id, validate, append, lint
