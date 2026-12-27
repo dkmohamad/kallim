@@ -11,6 +11,32 @@ removes are all in README under *Output* and *Anki workflow*.
 
 ## Open
 
+- **Put a real Google Meet lesson through the daily task.** One past lesson has been
+  through every step. The only Meet recording tried was a short test, which stopped at
+  its raw transcript.
+
+- **Check whether Meet's recordings expire.** Google keeps them for three months by
+  default. Whether moving one to the shared drive stops that is not known. The lesson's
+  MP3 is a separate file, so only the video is at risk.
+
+- **Add vocab to the daily task.** It stops at the conversation MP3. `distil-lesson`
+  finds candidates in the teacher's corrections. The words the teacher types in the
+  meeting chat are a second source, which nothing reads yet. To decide: whether Claude
+  may fix candidates itself until `chunk-review` passes them.
+
+- **Bring the past lessons in.** Their recordings are on David's computer or attached to
+  their entries in the Notion Recordings database. Each needs a dated folder in the
+  shared drive with its recording, and any vocab from its chat in a text file beside it.
+  Copy the recordings, and leave the Notion entries as they are until David archives the
+  database. The daily task then does one a day. Voicing one costs 8,000 to 9,000
+  ElevenLabs credits.
+
+- **Move new lessons into the shared drive automatically.** A Google automation is the
+  idea, not yet tried. Go by `[Arabic lesson]` in the meeting's title, which Meet carries
+  into the folder's name. Never look inside recordings, because other meetings are
+  private. Meet makes the folder a few minutes before the recording arrives, so it must
+  not be moved too early.
+
 - **Move the remaining skills off Notion.** Lessons are kept in lesson storage
   (`LessonStorage` in [scripts/lesson.py](scripts/lesson.py)), and Notion is only for freeform
   notes. Three skills still depend on it, and the README describes them as they
@@ -55,6 +81,10 @@ removes are all in README under *Output* and *Anki workflow*.
   whose chunks changed, and sync with `rsync`/rclone so only changed files move.
 
 ## Backlog
+
+- **More than two speakers in `kallim transcribe`.** It expects two at most, which suits
+  lessons: without the limit it split one speaker in two. A podcast or video would need
+  that to be adjustable.
 
 - **The web player, parked on the `shadowing-player` branch.** A Next.js page
   that plays a lesson conversation with its lines in sync (line timings come

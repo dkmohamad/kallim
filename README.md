@@ -285,6 +285,7 @@ up front, naming the variable, rather than failing part-way through a paid run.
 
 `kallim fetch` and `kallim push` need `DRIVE_ID`, the Arabic shared drive's id.
 They run only in the cloud environment, which sets it and adds the Google login.
+[DEPLOYMENT.md](DEPLOYMENT.md) says how that environment and the daily task are set up.
 
 ## Claude Code skills
 

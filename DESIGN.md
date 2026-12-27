@@ -319,6 +319,23 @@ from the raw transcript. Deriving the chunks from the clean one instead would lo
 every correction the cleaning smoothed away, which is the material worth keeping.
 The conversation is the clean transcript, voiced.
 
+### The daily lesson task
+
+[DEPLOYMENT.md](DEPLOYMENT.md) says how to set the task up. These are the choices
+behind it:
+
+- **ElevenLabs transcribes, not Google Meet.** Meet's own transcript of an Arabic
+  meeting came back empty both times it was tried, once with only Modern Standard
+  Arabic spoken.
+- **It runs in the cloud, not as a Google script.** A Google script can send 50 MB at
+  most, and a 50-minute lesson is about 740 MB of video.
+- **Commands carry the files, not Claude's connectors.** The ElevenLabs connector
+  needs a file picked by hand, a video that size can't go through the Drive one, and
+  neither makes an MP3. The Drive one would also open the whole account, where the
+  task's own login opens only the lessons.
+- **A connector comes first for anything new.** Write a command only for a step that
+  no connector can do.
+
 ---
 
 ## Commands and configuration
@@ -341,6 +358,7 @@ kallim/
 ├── DESIGN.md            # this file
 ├── CLAUDE.md            # project instructions for Claude Code
 ├── TODO.md              # open work and the backlog
+├── DEPLOYMENT.md        # how the daily lesson task is set up
 ├── chunks.csv           # the live MSA bank
 ├── egyptian.csv         # the frozen Egyptian bank
 ├── .env.example         # template for the gitignored .env
