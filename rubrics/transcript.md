@@ -14,8 +14,13 @@ too.
 
 - Each turn follows from the one before. Someone who has never heard the raw
   recording can follow it from start to finish.
+- Every line is something a person would say aloud. One of the learner's that is
+  correct but stilted is reworded. One of the teacher's is cut if nothing is
+  lost with it, and otherwise keeps her wording.
 - What goes: filler, false starts, repeats, echoes (`نعم`, a word said back),
-  waiting, screen-sharing and scheduling. A gap they leave is closed.
+  waiting, screen-sharing and scheduling. A gap they leave is closed. A `نعم` said
+  while the other person is still working out a question is listening, not an
+  answer to it.
 - A repair is silent: the learner's line is already right, since it will be
   shadowed, and the raw transcript keeps the mistake. The teacher's
   restatement is cut too.
@@ -47,16 +52,19 @@ too.
   where a speaker would pause.
 - Full tashkīl on every word of Fuṣḥā, right for the word's place in the
   sentence, case endings included. Dialect carries its spoken vowels.
-- No English in the Arabic. When the teacher gives a word's meaning in English,
-  the Arabic line is the word alone and the meaning is its English. An English
-  word inside her Arabic sentence is replaced by the Arabic one, and noted. A
-  definition is never composed.
+- No English in the Arabic. When the teacher explains a word's meaning in
+  English, at whatever length, the Arabic line is the word alone and her
+  explanation is its English, on one line. An Arabic definition is never written for her. An
+  English word inside her Arabic sentence is replaced by the Arabic one, and
+  noted.
 
 ## 4. The English
 
 - It says what the Arabic says, in natural English: nothing added, no nuance
   dropped, and not so literal that it misleads. Where the Arabic turns on
   something English doesn't mark, such as gender, the English may name it.
+- Under a word whose meaning the teacher explained in English, it is her
+  explanation (section 3).
 
 ## 5. The layout
 
@@ -89,9 +97,13 @@ Notes
 <one note to a line, in English>
 ```
 
-- The label is on the first sentence of a turn only.
+- The label is on the first sentence of a turn only. A turn that runs past a
+  heading is labelled again under it.
 - The English goes under each sentence, with a blank line after it. Two blank
   lines come before a section.
+- Every sentence, a single word included, ends in one of `. ؟ ! ، ؛ : …`, with
+  nothing after it but a closing `»`. A title or heading ends in none of
+  them. There are no brackets in the Arabic.
 - The date comes from the raw file's name. If the name has none, leave the line
   out.
 - The notes list what was left out as unclear or unsettled, any turn that is

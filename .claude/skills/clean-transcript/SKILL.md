@@ -3,10 +3,10 @@ name: clean-transcript
 description: >-
   Turn a raw ASR lesson transcript, a local file from `kallim transcribe`, into
   a clean one: the lesson as a flowing, vocalised, bilingual conversation to
-  read and shadow. This is what `extract-vocab` requires as input. It produces no
-  audio; for a lesson conversation to listen to, and vocab from the repair
-  points, use `distil-lesson`, which reads the raw transcript instead. For audio
-  to shadow, use `shadow`.
+  read and shadow. This is what `extract-vocab` requires as input, and what
+  `kallim script` voices. For vocab from the lesson's corrections, use
+  `distil-lesson`, which reads the raw transcript instead. For English-then-Arabic
+  audio, use `shadow`.
 user-invocable: true
 argument-hint: "<path to the raw transcript>"
 allowed-tools:

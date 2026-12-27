@@ -34,6 +34,9 @@ lesson, and nor has whoever wrote it: the raw transcript is the only evidence.
    catches a turn that doesn't follow, or a line too long to say.
 4. Go through it again, finding where each idea came from in the raw. This is
    what catches something invented. Different wording is not a fault.
+   Look up every Arabic definition and every answer to a question. A definition in
+   the teacher's turn must be one she gave in Arabic, and an answer must be one the
+   raw shows.
 5. Go through the **raw** one in order, checking that each topic, each
    explanation and each question choosing between forms or words reached the
    cleaned one.

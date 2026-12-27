@@ -11,17 +11,19 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Shadow something I'm reading (YouTube, podcast, a text) | `/shadow <notion url \| file \| pasted text>` | An English → pause → Arabic MP3, and its transcript as a Notion page |
 | Shadow a topic from my chunk library | `/shadow --topic <topic>` | The same, from the bank's rows on that topic |
 | Shadow what I'm learning in Anki | `/shadow --anki` | The same, from the cards in learning or a young review, refreshed in place on Drive |
-| Listen to a lesson as a clean conversation | `/distil-lesson <recording>` | An Arabic-only two-voice MP3 and a Notion page, plus vocab candidates from the lesson's corrections |
-| Read and shadow a lesson instead of relistening to it | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | An MP3, the raw transcript and a clean one in Arabic and English, in that folder |
+| Read, listen to and shadow a lesson as a clean conversation | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
 | Clean a raw transcript I already have | `/clean-transcript <file>` | The same clean transcript, beside the raw one |
+| Listen to a clean transcript | `uv run kallim script <file> --render` | The two-voice MP3, beside it |
+| Mine a lesson's corrections for vocab | `/distil-lesson <raw transcript>` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file with each speaker marked, and an MP3, both in `transcripts/` |
 | Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Drill cards | `uv run kallim anki` | An Anki deck (`.apkg`) to import |
 
 The daily task leaves a `NOTES.txt` in each lesson it has dealt with, saying
 whether it was processed and anything that went wrong. To have one done again,
-delete its notes and its clean transcript. The raw transcript is reused, and a
-lesson without one is paid for again. A folder with no date, or with two
+delete its notes, its clean transcript and its conversation MP3. The raw
+transcript is reused, and a lesson without one is paid for again. To have only the
+conversation voiced again, delete just its notes and its conversation MP3. A folder with no date, or with two
 recordings and nothing made from them yet, is skipped without notes.
 
 Two words mean one thing each here:
@@ -29,11 +31,11 @@ Two words mean one thing each here:
 - **Shadowing** is English, a pause, then Arabic, line by line. You say the
   Arabic in the pause, then hear it confirmed.
 - **A lesson conversation** is Arabic only, in two voices, at conversation
-  pace. It's for listening.
+  pace, to listen to and speak along with.
 
 Shadowing and lesson-conversation audio comes with a transcript, so you read
-along while you listen: in Notion from `/shadow` and `/distil-lesson`, and beside
-the MP3 in `output/` from `generate`. The rules all of this Arabic follows are in
+along while you listen: in Notion from `/shadow`, and beside the MP3 from
+`generate` and `script`. The rules all of this Arabic follows are in
 [DESIGN.md](DESIGN.md#rules-for-arabic-content).
 
 ## Prerequisites
@@ -71,9 +73,9 @@ uv run kallim generate --dry-run              # what it would cost; nothing spen
 uv run kallim anki
 uv run kallim anki --no-audio                 # text-only cards, no API calls
 
-# A distilled lesson page → two-voice Arabic MP3 (dry run unless --render)
-uv run kallim script scratch/damascus.md
-uv run kallim script scratch/damascus.md --render
+# A clean transcript → two-voice Arabic MP3 beside it (dry run unless --render)
+uv run kallim script transcripts/lesson.txt
+uv run kallim script transcripts/lesson.txt --render
 
 # A lesson recording, audio or video → MP3 and raw transcript (bills ElevenLabs)
 uv run kallim transcribe lesson.mp4
@@ -95,8 +97,7 @@ uv run kallim voices                          # voice ids on your account
 `transcribe` writes to `transcripts/` by default, which is gitignored because
 lessons are private. It won't overwrite an existing transcript: use `--output`
 for another recording with the same name, or `--force` to pay again and replace
-it. `/clean-transcript` reads that file. `/distil-lesson` reads the transcript
-from the lesson's Notion page, so paste it in there first.
+it. `/clean-transcript` and `/distil-lesson` read that file.
 
 `--force` (on `generate`, `anki` and `script`) re-synthesises everything and
 bills it all again. It's almost never what you want: see
@@ -104,7 +105,7 @@ bills it all again. It's almost never what you want: see
 
 ## Output
 
-Each run creates one timestamped directory under `output/`, flat:
+Each `generate`, `anki` or `shadow` run creates one timestamped directory under `output/`, flat:
 
 ```text
 output/
@@ -117,8 +118,8 @@ output/
     └── generate.log
 ```
 
-A `shadow` run writes `<slug>.mp3` and `<slug>.md`, named after its source; a
-`script` run writes `<page-name>.mp3` and a numbered `.txt`. Every shadowing
+A `shadow` run writes `<slug>.mp3` and `<slug>.md`, named after its source.
+`script` writes `<transcript>-conversation.mp3` beside the transcript instead. Every shadowing
 transcript has one layout: numbered pairs, English then Arabic, under `##`
 sections.
 
@@ -277,7 +278,7 @@ The skills live in `.claude/skills/`. Which one to reach for is the table at
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
 | **shadow** | `/shadow <source>`, `/shadow --topic <topic>` or `/shadow --anki` | Makes English → pause → Arabic shadowing audio from reading material, a bank topic or the cards being learned in Anki, and publishes its transcript to Notion. Reading material stops for your approval of a short-line transcript before anything is spent. |
-| **distil-lesson** | `/distil-lesson <recording>` | Turns one recorded lesson into an Arabic-only two-voice conversation page and MP3, and harvests vocab candidates from its corrections, in one pass over the **raw** transcript. |
+| **distil-lesson** | `/distil-lesson <raw transcript>` | Harvests vocab candidates from the corrections in one lesson's **raw** transcript, where the learner's broken attempts still show. |
 | **clean-transcript** | `/clean-transcript <file>` | Turns a raw lesson transcript into a flowing, vocalised, bilingual conversation to read and shadow, and has a review agent check it. `extract-vocab` reads these. |
 | **extract-vocab** | `/extract-vocab <source>` | Mines authentic chunks from a clean transcript, the Scratchpad or a text file, then `kallim harvest` appends them to `chunks.csv`, uncommitted. |
 | **review-chunks** | `/review-chunks --topic history` | Audits a slice of a bank for what `kallim lint` can't judge: drifted topic, unearned priority, a gloss that doesn't match, frames trapped in sentences, cards too long to drill. Proposes with reasons; never edits a bank. |

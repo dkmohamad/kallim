@@ -30,7 +30,6 @@ from .utils import setup_logging
 __all__ = [
     "MP3_SUFFIX",
     "RAW_SUFFIX",
-    "TURN_PREFIX",
     "Turn",
     "run",
     "transcribe",
@@ -42,11 +41,11 @@ logger = logging.getLogger(__name__)
 # What a raw transcript's file name ends with, after its recording or date.
 RAW_SUFFIX = "-raw.txt"
 
-# What each turn in a raw transcript starts with, before its speaker's label.
-TURN_PREFIX = "SPEAKER "
-
 # What the MP3's file name ends with, after the same recording or date.
 MP3_SUFFIX = ".mp3"
+
+# What each turn in a raw transcript starts with, before its speaker's label.
+_TURN_PREFIX = "SPEAKER "
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +56,7 @@ class Turn:
     text: str
 
     def __str__(self) -> str:
-        return f"{TURN_PREFIX}{self.speaker}: {self.text}"
+        return f"{_TURN_PREFIX}{self.speaker}: {self.text}"
 
 
 # Labels speech the transcriber could not attribute, so that it never reads as

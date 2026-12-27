@@ -1,45 +1,35 @@
 ---
 name: distil-lesson
 description: >-
-  Turn one recorded Arabic lesson into a lesson conversation for listening — a
-  readable Arabic-only dialogue page in Notion plus a two-voice MP3 — and
-  harvest the repair points as vocab candidates in the same pass. Reads the
-  **RAW** transcript from the Notion Recordings database, never the cleaned
-  one. For vocab alone from an already-cleaned transcript, the Scratchpad or a
-  text file, use `extract-vocab` instead — this one always produces a
-  conversation. For English-then-Arabic audio to shadow, use `shadow`.
+  Harvest vocab candidates from the corrections in one recorded Arabic lesson,
+  into chunks.csv, uncommitted. Reads the **RAW** transcript, a local file or a
+  page in the Notion Recordings database, never the clean one. For vocab from a
+  clean transcript, the Scratchpad or a text file, use `extract-vocab` instead.
+  For the lesson as a conversation, use `clean-transcript` to read it, then
+  `kallim script` to hear it.
 user-invocable: true
-argument-hint: "<recording title|date|url>"
+argument-hint: "<raw transcript path | recording title|date|url>"
 allowed-tools:
+  - Read
   - Write
+  - Task
   - Bash(uv run kallim *)
-  - Bash(cp *)
-  - Bash(rm *)
   - Bash(git diff *)
   - mcp__claude_ai_Notion__notion-fetch
   - mcp__claude_ai_Notion__notion-query-data-sources
-  - mcp__claude_ai_Notion__notion-create-pages
-  - mcp__claude_ai_Notion__notion-update-page
-  - mcp__personal__personal_drive_upload
-  - mcp__personal__personal_drive_trash
 ---
 
 # Distil Lesson Skill
 
-A recorded lesson is 50–80 minutes of hesitation, code-switching and repair.
-Unlistenable as it stands, which is why most recorded lessons sit unplayed. This turns
-one into **8–15 minutes of clean Arabic conversation to listen to**, and harvests
-the vocabulary in the same pass. It is Arabic only, in two voices. Shadowing
-audio, English then Arabic, is a different output: see
-[shadow](../shadow/SKILL.md).
+The most useful vocab in a lesson is where the learner got stuck and the teacher
+helped. This finds those moments and harvests them.
 
-The rules every piece of voiced Arabic follows are in
-[DESIGN.md](../../../DESIGN.md#rules-for-arabic-content); the ones below are
-specific to distilling a lesson.
+The rules for all Arabic in kallim are in
+[DESIGN.md](../../../DESIGN.md#rules-for-arabic-content) and hold here too.
 
 ## The rule that shapes everything
 
-**Read the RAW transcript. Never the cleaned one.**
+**Read the RAW transcript. Never the clean one.**
 
 Cleaning merges a learner's broken attempts into coherent sentences — and the
 broken attempt *is* the signal. Once `تَكَشَّفْتُ` has been tidied into
@@ -47,23 +37,19 @@ broken attempt *is* the signal. Once `تَكَشَّفْتُ` has been tidied in
 talking fluently. Clean-then-extract silently discards the highest-value
 chunks in the lesson.
 
-So: one pass over the raw, three outputs. Not two passes.
-
-A cleaned transcript is also **not a neutral copy** — it is a set of judgements
-someone already made. It can resolve a wobbling attribution to one named source
-where the raw shows the teacher naming another, and distilling from it inherits
-that call invisibly.
-
 ## Steps
 
 Follow these in order. Do NOT skip or reorder.
 
-### 1. Find the recording
+### 1. Find the raw transcript
 
-`$ARGUMENTS` names one lesson by title, date, or Notion URL. If empty, ask.
+`$ARGUMENTS` is a file path, or names one lesson in the Recordings database by
+title, date or Notion URL. If empty, ask. `Read` a file. For a recording, query
+the data source (id in CLAUDE.local.md), then fetch the page with
+`include_transcript: true`.
 
-Query the Recordings data source (id in CLAUDE.local.md) to find it, then fetch the
-page with `include_transcript: true`.
+If the speakers are named (`المعلِّمة:`), it is a clean transcript. Stop, and use the
+raw file it was made from.
 
 The raw transcript is `SPEAKER S1:` / `SPEAKER S2:`, unvowelled, with ASR
 errors. Verify who is who from the content, per the shared rules: the student
@@ -73,10 +59,9 @@ could not attribute.
 Expect junk: ASR bleed from unrelated recordings, mangled proper nouns
 (`جزار قباني` for `نزار قبّاني`), and stray English. Ignore it.
 
-### 2. Harvest the repair points — before you distil anything
+### 2. Harvest the repair points
 
-Work through the raw and mark every moment the student was stuck. These are
-the chunks; the script is the by-product.
+Work through the raw and mark every moment the student was stuck.
 
 | Signal | What happened | Value |
 |---|---|---|
@@ -87,7 +72,7 @@ the chunks; the script is the by-product.
 
 **Signal is not a column.** There is no such field on `VocabEntry`, and a sixth
 column makes the row fail to parse. Keep it in your head and group the report by
-it in step 6.
+it in step 3.
 
 Also take the **connective layer**, which is not a repair and is easy to miss:
 discourse operators (`يَعْنِي`, `أَيْضًا`, `إِذَنْ`, `مَثَلًا`, `فِي الوَاقِعِ`),
@@ -116,111 +101,16 @@ The rows land in `chunks.csv` **uncommitted**, and that is the review surface.
 Dispatch `/review-chunks --new` over them, then report `git diff --stat
 chunks.csv`. Commit nothing.
 
-### 3. Distil the script
+### 3. Report
 
-Now write the dialogue, to the page convention below.
-
-Write it to sections 1 and 2 of the
-[transcript rubric](../../../rubrics/transcript.md) and the No English rule in
-section 3, with the notes section 5 describes at the foot of the page. Read them first; they are the only copy.
-Expect composing the student's turns to be most of the work.
-
-**The teacher is never named**, per the shared rules: `المعلِّمة` in the
-speaker label, `يَا أُسْتَاذَة` in address.
-
-### 4. The page convention
-
-```
-# <Arabic title> — سِيَنَارْيُو الدَّرْس (YYYY-MM-DD)
-
-- **التاريخ:** YYYY-MM-DD
-- **المصدر:** <link to the recording page>
-- **الوضع:** dialogue
-- **الحالة:** draft
-- **المتحدّثون:** ديفيد · المعلِّمة
-
-## <section heading>
-
-### **المعلِّمة:** <Arabic, full tashkīl>
-
-*<English gloss>*
-```
-
-- One `H3` per turn. The `**Name:**` prefix is **load-bearing** — it selects the
-  voice. Only `المعلِّمة` and `ديفيد` are known; any other label is a parse error.
-- The italic gloss beneath is **required**. `kallim script` refuses a turn
-  without one rather than dropping it silently, because a missing gloss is
-  almost always a half-written block.
-- The gloss is the next line wrapped in single asterisks, so **do not put a bold
-  line directly under a turn** — `**note**` matches too and is taken as the gloss.
-- **Numbers go in words, never digits**, per the shared rules.
-- `H2` is a section marker: a longer gap, no speech.
-- A turn whose **Arabic** contains `[...]` is dropped from the audio *and* from
-  the transcript — it survives only on the Notion page. It still needs its gloss;
-  brackets do not exempt it from the convention. Brackets in the gloss alone do
-  nothing.
-- The metadata bullets above are **for the reader only**. Nothing parses them,
-  so `**الوضع:** dialogue` documents the intent rather than selecting a mode.
-- Page order is audio order. No reordering — that is what "follow along" means.
-
-Write it to `scratch/<slug>.md` **and** create the Notion page under the Arabic
-hub (id in CLAUDE.local.md) with the same content.
-
-### 5. Voice it
-
-Local only — this step needs the repo and an ElevenLabs key.
-
-```bash
-uv run kallim script scratch/<slug>.md            # what it costs, nothing spent
-uv run kallim script scratch/<slug>.md --render   # synthesise and stitch
-```
-
-The dry run is the spend gate: turns per speaker, how many are already cached,
-the exact credit cost of the rest, and the live quota (it says so when a run
-would exceed it). **Report that before spending.** Expect 6–8k characters for a
-50-minute lesson, and 10–15 minutes of audio.
-
-Because the cache is keyed on speaker + text, editing one turn on the page
-re-bills only that turn, so a page edit never needs `--force` (see the shared
-rules).
-
-`--render` writes `output/<timestamp>/<stem>.mp3` and a numbered `.txt`
-transcript, where `<stem>` is the markdown filename. The two voices are
-`ELEVENLABS_VOICE_TEACHER` and `ELEVENLABS_VOICE_DAVID` in `.env`; the clips
-cache in `audio-scripts/`, which `prune` never walks.
-
-Then upload that MP3 to Drive (`Arabic/kallim/scripts`), **renaming it to
-`YYYY-MM-DD-<slug>.mp3`**, and put the link on the page as `**الصوت:**`. The
-Drive tool only reads from the records root, so `cp` it there first and `rm` the
-staged copy afterwards.
-
-### 6. Report
-
-- Blocks and sections, and how many turns each speaker has
-- Characters and credits spent
 - **The repair points found**, by signal
-- **Every content edit you made** and every fact you declined to assert
+- The rows added, and what `/review-chunks` said of them
 
 ## Guardrails
 
-Each of these carries its own negation, so the list cannot be inverted by
-renaming the heading above it.
-
-- **Never distil from a cleaned transcript.** See the top of this file.
-- **Never name the teacher** in any output: page, script, audio, candidates,
-  notes, filenames (see [DESIGN.md](../../../DESIGN.md#rules-for-arabic-content);
-  repeated here because this skill handles her words directly).
-- **Never assert a fact the lesson left open**, and never silently resolve a
-  contradiction — note it at the foot of the page instead.
-- **Never harvest chunks from the finished script.** The script is a listening
-  artefact; chunks come from the repair points in the raw. Same recording, two
-  outputs, two provenance rules.
+- **Never harvest from a clean transcript.** See the top of this file.
+- **Never name the teacher** in any output (see
+  [DESIGN.md](../../../DESIGN.md#rules-for-arabic-content); repeated here because
+  this skill handles her words directly).
 - **Never commit.** The harvest lands in `chunks.csv` uncommitted and stops
-  there; the diff is Dave's to read. Reporting a commit you did not make is
-  worse than not committing.
-
-## Known costs
-
-Block count tracks how much of a lesson was substantive Arabic, not how long
-it ran — a 54-minute lesson can yield more blocks than an 82-minute one.
-**Do not estimate cost from duration.** Run the dry run and read the number.
+  there; the diff is Dave's to read.

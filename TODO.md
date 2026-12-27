@@ -15,10 +15,8 @@ removes are all in README under *Output* and *Anki workflow*.
   (`LessonStorage` in [scripts/lesson.py](scripts/lesson.py)), and Notion is only for freeform
   notes. Three skills still depend on it, and the README describes them as they
   are, so each change updates both:
-  - `distil-lesson` reads the raw transcript from the Recordings database and
-    writes the conversation as a Notion page. Both belong with the lesson. The
-    clean transcript is now that conversation, so `distil-lesson` only needs to
-    voice it and harvest the repair points.
+  - `distil-lesson` still finds past lessons in the Recordings database. A file
+    path already works.
   - `shadow` publishes its transcript as a Notion page. It belongs beside its MP3.
   - `extract-vocab` finds lessons in the Recordings database, and reads the
     Scratchpad and its gap queue. A file path already works for a lesson.

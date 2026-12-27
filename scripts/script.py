@@ -1,60 +1,73 @@
-"""Kallim — render a lesson script page into a two-voice Arabic MP3.
+"""Voice a clean lesson transcript as a two-voice Arabic MP3.
 
-A *script* is the distilled form of a recorded lesson: a dialogue between the
-teacher and David, written as a Notion page and exported to markdown. This turns
-one into a single track to shadow against, plus a numbered transcript to follow.
+The transcript is the one ``clean-transcript`` writes, to the layout in
+``rubrics/transcript.md``: sections of sentences, each with its English beneath.
+The MP3 goes beside it, and the transcript is what you read while you listen.
 
 Two things make it different from ``generate``, which renders the chunk banks:
 
 - **Two voices in one dialect.** Both people speak MSA, so ``Register`` cannot
   tell them apart. A ``Speaker`` selects the voice instead, which is why the
   synthesiser depends on the ``Speech`` port rather than on ``Utterance``.
-- **Arabic only.** The English gloss is on the page for reading, never voiced,
-  so glosses cost nothing. It is still required: a block without one is a parse
-  error, because a half-written block is far likelier than a deliberate omission.
-
-The page convention is the one in ``.claude/skills/distil-lesson``: ``H3`` per
-turn prefixed ``**Speaker:**``, the italic gloss beneath it, ``H2`` as a silent
-section break. Page order is audio order — the whole point is following along.
+- **Arabic only.** The English is there to read and is never voiced, so it costs
+  nothing.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from dotenv import load_dotenv
 
-from .audio import ElevenLabsSynthesiser, get_quota, make_client, voice_map
+from .audio import ElevenLabsSynthesiser, Quota, get_quota, make_client, voice_map
 from .cache import AudioCache, needs_synth
 from .config import SCRIPT_AUDIO_DIR, TTS_MODEL_ID
-from .model import PlayableAudio, Speaker, Synthesiser, spoken_text
-from .utils import content_hash, make_run_dir
+from .model import PlayableAudio, Speaker, Synthesiser
+from .utils import content_hash
 
 if TYPE_CHECKING:
     from pydub import AudioSegment
 
-__all__ = ["Line", "Marker", "Script", "run"]
+__all__ = ["CONVERSATION_SUFFIX", "Line", "Script", "run"]
 
-# Between turns. Long enough to hear the handover, short enough that the track
+# What the MP3's file name ends with, after the transcript's own name.
+CONVERSATION_SUFFIX = "-conversation.mp3"
+
+# Between sentences. Long enough to hear the handover, short enough that the track
 # still sounds like a conversation rather than a drill.
-GAP_MS = 700
-SECTION_GAP_MS = 1600
+_GAP_MS = 700
+_SECTION_GAP_MS = 1600
 
-BLOCK = re.compile(r"^###\s+\*\*(?P<speaker>[^:*]+):\*\*\s*(?P<arabic>.+)$")
-SECTION = re.compile(r"^##\s+(?!#)(?P<title>.+)$")
-GLOSS = re.compile(r"^\*(?P<text>.+)\*$")
-# A bracketed aside marks something the lesson left unresolved or unclear. It is
-# written on the page for the reader and must never reach the audio as speech.
-BRACKETED = re.compile(r"\[[^\]]*\]")
+# The transcript's layout: two blank lines before a section, one before a sentence.
+_SECTION_BREAK = re.compile(r"\n{3,}")
+_SENTENCE_BREAK = "\n\n"
+_DATE_FIELD = "التاريخ:"
+_NOTES_HEADING = "ملاحظات"
+
+# Every sentence ends in one of these, and no title or heading does. That is how a
+# misplaced blank line is caught, before it turns one into the other.
+_SENTENCE_END = re.compile(r"[.؟!،؛:…]»?$")
+
+# Text before a colon is a speaker's label if any word has no vowels, or if it is a
+# known label without them. Sentences are fully vowelled, so one with a colon isn't.
+_LABEL = re.compile(r"(?P<label>[^:]+?)\s*:\s*(?P<text>.*)")
+_VOWELS = re.compile(r"[ً-ْ]")
+
+# The voice misreads digits, Latin letters mean the English is where the Arabic
+# should be, and a bracket is a note to the reader.
+_UNSPEAKABLE = re.compile(r"[A-Za-z0-9٠-٩()\[\]{}]")
+_ENGLISH = re.compile(r"[A-Za-z]")
+_DIRECTION_MARKS = "\u200e\u200f"
 
 
 @dataclass(frozen=True, slots=True)
 class Line:
-    """One spoken block: a speaker, their Arabic, and its English gloss.
+    """One sentence, and who says it.
 
     Satisfies ``Speech``, so it goes through the same TTS adapter and the same
     content-addressed cache as a bank ``Utterance``. Its voice is the speaker,
@@ -63,13 +76,7 @@ class Line:
     """
 
     speaker: Speaker
-    arabic: str
-    english: str
-
-    @property
-    def text(self) -> str:
-        """The words to be spoken — the Arabic; the gloss is never voiced."""
-        return self.arabic
+    text: str
 
     @property
     def voice(self) -> str:
@@ -78,8 +85,8 @@ class Line:
 
     @property
     def spoken(self) -> str:
-        """The words the voice says (see ``spoken_text``)."""
-        return spoken_text(self.arabic)
+        """The sentence itself: nothing in one is left unsaid."""
+        return self.text
 
     @property
     def key(self) -> str:
@@ -88,197 +95,184 @@ class Line:
 
 
 @dataclass(frozen=True, slots=True)
-class Marker:
-    """A section heading: a longer gap in the audio, no speech."""
-
-    title: str
-
-
-type Block = Line | Marker
-
-
-@dataclass(frozen=True, slots=True)
 class Script:
-    """A parsed script page: its blocks in page order, and what they cost."""
+    """The sentences of a clean transcript, section by section, in order."""
 
-    name: str
-    blocks: list[Block]
+    sections: Sequence[Sequence[Line]]
 
     @classmethod
-    def parse(cls, path: Path) -> Script:
-        """Parse an S3-convention script page into blocks, in page order.
+    def parse(cls, text: str) -> Script:
+        """Read a clean transcript, leaving out its title, headings and notes.
+
+        Strict on purpose: this is about to be paid for, and a sentence dropped or
+        said in the wrong voice isn't noticed until someone listens to it.
 
         Raises:
-            ValueError: On an unknown speaker label, or a turn with no gloss
-                beneath it — both of which mean the page is malformed rather
-                than merely unusual, and would otherwise drop a turn silently.
+            ValueError: If there are no sentences, a blank line is missing or extra,
+                or a sentence has no English beneath it, no known speaker, or
+                anything a voice would misread.
         """
-        blocks: list[Block] = []
-        pending: tuple[Speaker, str] | None = None
-
-        for raw in path.read_text(encoding="utf-8").splitlines():
-            line = raw.strip()
-            if section := SECTION.match(line):
-                blocks.append(Marker(section.group("title").strip()))
-                continue
-            if block := BLOCK.match(line):
-                if pending:
-                    raise ValueError(f"block with no English gloss: {pending[1][:40]}")
-                speaker = Speaker.from_label(block.group("speaker").strip())
-                pending = (speaker, block.group("arabic").strip())
-                continue
-            if pending and (gloss := GLOSS.match(line)):
-                speaker, arabic = pending
-                if not BRACKETED.search(arabic):  # gaps never become dead air
-                    blocks.append(Line(speaker, arabic, gloss.group("text").strip()))
-                pending = None
-
-        if pending:
-            raise ValueError(f"block with no English gloss: {pending[1][:40]}")
-        return cls(path.stem, blocks)
+        title, *sections = _SECTION_BREAK.split(text.strip())
+        if not sections:
+            raise ValueError("no sentences to voice")
+        _check_title(title)
+        spoken = [
+            _lines(section)
+            for section in sections
+            if section.splitlines()[0].strip() != _NOTES_HEADING
+        ]
+        if not spoken:
+            raise ValueError("no sentences to voice")
+        return cls(spoken)
 
     @property
     def lines(self) -> list[Line]:
-        """The spoken blocks, in page order."""
-        return [b for b in self.blocks if isinstance(b, Line)]
+        """Every sentence, in order."""
+        return [line for section in self.sections for line in section]
 
-    @property
-    def markers(self) -> list[Marker]:
-        """The silent section breaks."""
-        return [b for b in self.blocks if isinstance(b, Marker)]
-
-    @property
-    def characters(self) -> int:
-        """Arabic characters across every turn — the credit cost of a full run."""
-        return sum(len(line.spoken) for line in self.lines)
-
-    def transcript(self) -> str:
-        """A numbered transcript, 1:1 with the page, for following along."""
-        out: list[str] = []
-        n = 0
-        for block in self.blocks:
-            if isinstance(block, Marker):
-                out += ["", f"— {block.title} —", ""]
-                continue
-            n += 1
-            out += [
-                f"{n:>3}. {block.speaker.label}: {block.arabic}",
-                f"     {block.english}",
-            ]
-        return "\n".join(out)
-
-    def report(self, cache: AudioCache, *, force: bool) -> str:
-        """The dry-run summary: what would be synthesised, and what it costs."""
-        due = [ln for ln in self.lines if needs_synth(ln, cache, force=force)]
-        chars = sum(len(ln.spoken) for ln in due)
-
-        tally: dict[Speaker, tuple[int, int]] = {}
-        for ln in self.lines:
-            n, c = tally.get(ln.speaker, (0, 0))
-            tally[ln.speaker] = (n + 1, c + len(ln.spoken))
-
-        out = [
-            f"Script:   {self.name}",
-            f"Blocks:   {len(self.lines)} turns, {len(self.markers)} section breaks",
-            "",
-            "By speaker (turns -> characters):",
-        ]
-        out += [
-            f"  {sp.label:<12} {n:>3} -> {c:,}  (voice key: {sp.value})"
-            for sp, (n, c) in tally.items()
-        ]
-        out += [
-            "",
-            f"Cached:   {len(self.lines) - len(due)} of {len(self.lines)} turns",
-            f"To synth: {len(due)} turns, {chars:,} characters "
-            f"== {chars:,} credits ({TTS_MODEL_ID}, 1 credit/char)",
-            "English is not voiced, so the glosses cost nothing.",
-        ]
-
-        quota = get_quota()
-        if quota is None:
-            out.append("\nQuota: unavailable (no permission / offline)")
-        else:
-            out.append(
-                f"\nQuota: {quota.used:,} / {quota.limit:,} used — "
-                f"{quota.remaining:,} remaining ({quota.tier})"
-            )
-            if not quota.covers(chars):
-                out.append(f"This run needs {chars:,} and would exceed the quota.")
-        return "\n".join(out)
+    def due(self, cache: AudioCache, *, force: bool) -> list[Line]:
+        """The sentences to pay for, each once however often it is said."""
+        due = {ln.key: ln for ln in self.lines if needs_synth(ln, cache, force=force)}
+        return list(due.values())
 
 
 def synthesise(
-    lines: list[Line], synth: Synthesiser, cache: AudioCache, *, force: bool
-) -> list[PlayableAudio]:
-    """Materialise each line's audio in the cache, and return the clips in order.
+    lines: Sequence[Line], synth: Synthesiser, cache: AudioCache, *, force: bool
+) -> dict[str, PlayableAudio]:
+    """Make each clip that is missing, once, and return every clip by its key.
 
     A content-policy refusal is *not* swallowed here, unlike ``ensure_cached``:
     a script is one continuous track, so a missing clip would leave a silent
     hole mid-dialogue rather than one skipped flashcard.
     """
-    clips: list[PlayableAudio] = []
+    clips: dict[str, PlayableAudio] = {}
     for line in lines:
+        if line.key in clips:
+            continue
         if needs_synth(line, cache, force=force):
             cache[line.key] = synth(line)
-        clips.append(cache[line.key])
+        clips[line.key] = cache[line.key]
     return clips
 
 
-def stitch(script: Script, clips: list[PlayableAudio]) -> PlayableAudio:
-    """Lay the clips out in page order with a gap between turns.
+def stitch(script: Script, clips: dict[str, PlayableAudio]) -> PlayableAudio:
+    """Lay the clips out in order, with a gap between sentences.
 
-    The gap goes *before* each turn rather than after, so the track never ends
-    on silence. One layout only: it is slow and clear enough to shadow against
-    directly, so there is no repeat-pause variant.
+    The gap goes *before* each sentence rather than after, so the track never ends
+    on silence.
     """
     from pydub import AudioSegment
 
     track = AudioSegment.empty()
-    remaining = iter(clips)
-    started = False
-    for block in script.blocks:
-        if isinstance(block, Marker):
-            if started:
-                track += AudioSegment.silent(duration=SECTION_GAP_MS)
-            continue
-        if started:
-            track += AudioSegment.silent(duration=GAP_MS)
-        track += cast("AudioSegment", next(remaining))
-        started = True
+    for section in script.sections:
+        for index, line in enumerate(section):
+            if len(track):
+                gap = _GAP_MS if index else _SECTION_GAP_MS
+                track += AudioSegment.silent(duration=gap)
+            track += cast("AudioSegment", clips[line.key])
     return cast(PlayableAudio, track)
 
 
 def run(args: argparse.Namespace) -> str:
-    """Render a script page to audio (dry run unless ``--render``)."""
-    load_dotenv()
-    script = Script.parse(Path(args.script))
-    cache = AudioCache(audio_dir=SCRIPT_AUDIO_DIR)
+    """Voice a clean transcript (dry run unless ``--render``).
 
+    Raises:
+        ValueError: If the transcript can't be voiced, or the quota won't cover it.
+            Running out part-way would pay for clips and leave no MP3.
+    """
+    load_dotenv()
+    transcript = Path(args.transcript)
+    script = Script.parse(transcript.read_text(encoding="utf-8"))
+    cache = AudioCache(audio_dir=SCRIPT_AUDIO_DIR)
+    due = script.due(cache, force=args.force)
+    cost = sum(len(line.spoken) for line in due)
+    quota = get_quota()
+    report = _report(script, len(due), cost, quota)
     if not args.render:
-        return (
-            script.report(cache, force=args.force)
-            + "\n\nDry run — nothing synthesised. Re-run with --render to build it."
-        )
+        return f"{report}\n\nDry run: nothing synthesised. Re-run with --render."
+    if quota and not quota.covers(cost):
+        raise ValueError(f"not enough credits, so nothing was synthesised.\n{report}")
 
     synth = ElevenLabsSynthesiser(make_client(), voice_map(Speaker))
     clips = synthesise(script.lines, synth, cache, force=args.force)
-    track = stitch(script, clips)
-
-    run_dir = make_run_dir()
-    mp3, txt = run_dir / f"{script.name}.mp3", run_dir / f"{script.name}.txt"
-    _export(track, mp3)
-    txt.write_text(script.transcript(), encoding="utf-8")
-
-    secs = _duration_seconds(track)
-    return f"Written:\n  {mp3}  ({secs // 60}m {secs % 60:02d}s)\n  {txt}"
+    track = cast("AudioSegment", stitch(script, clips))
+    mp3 = transcript.with_name(transcript.stem + CONVERSATION_SUFFIX)
+    track.export(str(mp3), format="mp3", bitrate="128k")
+    minutes, seconds = divmod(len(track) // 1000, 60)
+    return f"{report}\n\nWritten: {mp3}  ({minutes}m {seconds:02d}s)"
 
 
-def _export(track: PlayableAudio, path: Path) -> None:
-    """Write the finished track to an mp3."""
-    cast("AudioSegment", track).export(str(path), format="mp3", bitrate="128k")
+def _report(script: Script, clips: int, cost: int, quota: Quota | None) -> str:
+    left = (
+        f"{quota.remaining:,} of {quota.limit:,} ({quota.tier})"
+        if quota
+        else "unknown (no permission, or offline)"
+    )
+    return "\n".join(
+        [
+            f"Sentences: {len(script.lines)} in {len(script.sections)} sections",
+            f"To synth:  {clips} clips, {cost:,} credits ({TTS_MODEL_ID})",
+            f"Left:      {left}",
+        ]
+    )
 
 
-def _duration_seconds(track: PlayableAudio) -> int:
-    """The track's length in whole seconds."""
-    return len(cast("AudioSegment", track)) // 1000
+def _check_title(block: str) -> None:
+    title, *rest = block.split(_SENTENCE_BREAK)
+    _check_heading(title)
+    for paragraph in rest:
+        if not paragraph.startswith(_DATE_FIELD) or "\n" in paragraph.strip():
+            raise ValueError(f"expected two blank lines before: {paragraph!r}")
+
+
+def _check_heading(paragraph: str) -> None:
+    heading = _arabic(paragraph)
+    if _SENTENCE_END.search(heading):
+        raise ValueError(f"expected a heading, but this is a sentence: {heading!r}")
+
+
+def _lines(section: str) -> list[Line]:
+    """The sentences under one heading, each said by whoever's turn it is."""
+    heading, *sentences = section.strip().split(_SENTENCE_BREAK)
+    _check_heading(heading)
+    if not sentences:
+        raise ValueError(f"no sentences under: {heading!r}")
+    lines: list[Line] = []
+    speaker: Speaker | None = None
+    for sentence in sentences:
+        text = _arabic(sentence)
+        label = _LABEL.fullmatch(text)
+        if label and _is_label(label["label"]):
+            speaker, text = Speaker.from_label(label["label"]), label["text"]
+        if speaker is None:
+            raise ValueError(f"no speaker for: {text!r}")
+        if text.startswith(tuple(each.label for each in Speaker)):
+            raise ValueError(f"expected a colon after one speaker's name: {text!r}")
+        if _UNSPEAKABLE.search(text):
+            raise ValueError(f"digits, English or brackets in the Arabic: {text!r}")
+        if not _SENTENCE_END.search(text):
+            raise ValueError(f"no punctuation at the end of: {text!r}")
+        lines.append(Line(speaker, text))
+    return lines
+
+
+def _arabic(paragraph: str) -> str:
+    """The Arabic line of a heading or a sentence, which has one English line."""
+    if not paragraph.strip():
+        raise ValueError("one blank line too many, or one with spaces in it")
+    arabic, *english = paragraph.strip().splitlines()
+    if len(english) != 1 or not _ENGLISH.search(english[0]):
+        raise ValueError(f"expected one line of English beneath: {arabic!r}")
+    return arabic.strip().lstrip(_DIRECTION_MARKS)
+
+
+def _is_label(text: str) -> bool:
+    unvowelled = any(
+        _letters(word) and not _VOWELS.search(word) for word in text.split()
+    )
+    return unvowelled or any(_letters(text) == _letters(s.label) for s in Speaker)
+
+
+def _letters(text: str) -> str:
+    """The text without its vowels, punctuation or spaces."""
+    return "".join(filter(str.isalpha, text))

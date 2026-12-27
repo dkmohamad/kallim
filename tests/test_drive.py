@@ -113,6 +113,7 @@ def test_lessons_should_know_each_part_by_its_name() -> None:
         _file("2026-12-16 recording.mp3", "audio/mpeg"),
         _file("2026-12-16 raw transcript.txt"),
         _file("2026-12-16 transcript.txt"),
+        _file("2026-12-16 conversation.mp3", "audio/mpeg"),
         _file("2026-12-16 NOTES.txt"),
     ]
 

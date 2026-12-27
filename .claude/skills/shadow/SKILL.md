@@ -9,8 +9,8 @@ description: >-
   Arabic. Reading material is first written as a short-line transcript in
   `scratch/` for review, and nothing is spent on ElevenLabs until it is
   approved. Use it whenever English-then-Arabic audio to shadow is wanted. A
-  recorded lesson becomes an Arabic-only conversation through `distil-lesson`
-  instead, and new vocab goes into the bank through `extract-vocab`.
+  recorded lesson becomes an Arabic-only conversation through `clean-transcript`
+  and `kallim script` instead, and new vocab goes into the bank through `extract-vocab`.
 user-invocable: true
 argument-hint: "<notion url | file path | pasted text> | --topic <slug> | --anki"
 allowed-tools:
@@ -145,8 +145,8 @@ command's output; report any.
 ### 5. Publish
 
 - **Audio:** upload the MP3 to Drive (`Arabic/kallim/shadowing`) as
-  `YYYY-MM-DD-<slug>.mp3`, staging it the way
-  [distil-lesson](../distil-lesson/SKILL.md) step 5 describes.
+  `YYYY-MM-DD-<slug>.mp3`. The Drive tool only reads from the records root, so
+  `cp` it there first and `rm` the copy afterwards.
 - **Transcript:** create a Notion page under the Arabic hub
   (id in CLAUDE.local.md) titled `Shadowing — <Title>`. Its
   first line is `**Audio:** <link>`, then the rendered `<slug>.md` without its

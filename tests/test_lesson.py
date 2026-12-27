@@ -13,6 +13,18 @@ from scripts.lesson import Lesson, LessonId, Part, fetch, push, run_fetch, run_p
 from scripts.transcribe import transcribe
 
 
+_CLEAN = """الدَّرْسُ
+The Lesson
+
+
+الْمُقَدِّمَةُ
+Introduction
+
+ديفيد: نَعَمْ.
+Yes.
+"""
+
+
 def _lesson(*parts: Part, date: str = "2026-12-16") -> Lesson:
     return Lesson(LessonId(date), datetime.date.fromisoformat(date), frozenset(parts))
 
@@ -41,14 +53,15 @@ def test_lesson_should_wait_until_it_has_notes() -> None:
     """A lesson is picked up once recorded, and dropped once it has notes.
 
     A lesson that failed has notes too, or it would be paid for every day. One
-    that got part-way is still waiting, even if its recording has been deleted.
+    that got part-way is still waiting, even if its recording has been deleted, and
+    a transcript alone can still be voiced.
     """
     assert _lesson(Part.RECORDING).is_waiting
     assert _lesson(Part.RAW).is_waiting
     assert _lesson(Part.RAW, Part.TRANSCRIPT).is_waiting
     assert not _lesson(Part.RECORDING, Part.NOTES).is_waiting
     assert not _lesson().is_waiting
-    assert not _lesson(Part.TRANSCRIPT).is_waiting
+    assert _lesson(Part.TRANSCRIPT).is_waiting
 
 
 @pytest.mark.parametrize(
@@ -57,6 +70,7 @@ def test_lesson_should_wait_until_it_has_notes() -> None:
         ({Part.RECORDING}, "2026-12-16.recording"),
         ({Part.RECORDING, Part.AUDIO}, "2026-12-16.mp3"),
         ({Part.RECORDING, Part.AUDIO, Part.RAW}, "2026-12-16-raw.txt"),
+        ({Part.RECORDING, Part.RAW, Part.TRANSCRIPT}, "2026-12-16.txt"),
     ],
 )
 def test_fetch_should_copy_the_part_furthest_along(
@@ -64,7 +78,8 @@ def test_fetch_should_copy_the_part_furthest_along(
 ) -> None:
     """Work already done is fetched instead of the recording, and not redone.
 
-    ``transcribe`` sends nothing when the raw transcript is there.
+    A second clean transcript would differ from the one in storage, and the audio
+    would be made from the wrong one.
     """
     path = fetch(_MemoryStorage(), _lesson(*parts), tmp_path / "new")
 
@@ -87,6 +102,7 @@ def test_fetch_command_should_take_the_oldest_lesson_waiting(
 
     assert str(tmp_path / "2026-12-10" / "2026-12-10.recording") in said
     assert str(tmp_path / "2026-12-10" / "2026-12-10-raw.txt") in said
+    assert "Already in storage: recording" in said
     assert "Still waiting after this one: 1" in said
 
 
@@ -111,17 +127,19 @@ def test_push_should_keep_only_what_is_new(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "reason"), [("", "is empty"), ("SPEAKER S1: نعم", "speaker labels")]
+    "text",
+    ["", "SPEAKER S1: نعم\n", _CLEAN.replace("ديفيد", "حسن")],
+    ids=["empty", "raw", "unknown speaker"],
 )
-def test_push_should_refuse_what_is_not_a_clean_transcript(
-    text: str, reason: str, tmp_path: Path
+def test_push_should_refuse_a_transcript_that_cannot_be_voiced(
+    text: str, tmp_path: Path
 ) -> None:
-    """An empty or raw file stops the push before the notes close the lesson."""
+    """It is refused while it can still be put right, before the notes close it."""
     (tmp_path / "2026-12-16.txt").write_text(text, encoding="utf-8")
     (tmp_path / "2026-12-16-notes.txt").write_text("Processed.", encoding="utf-8")
     storage = _MemoryStorage()
 
-    with pytest.raises(ValueError, match=reason):
+    with pytest.raises(ValueError, match="no sentences|unknown speaker"):
         push(storage, _lesson(Part.RAW), tmp_path)
 
     assert storage.saved == {}
@@ -153,11 +171,12 @@ def test_push_command_should_refuse_a_folder_that_is_not_a_lesson(
 
 def _write_all(lesson: Lesson, folder: Path) -> None:
     for part in Part:
-        lesson.path(part, folder).write_text(part, encoding="utf-8")
+        text = _CLEAN if part is Part.TRANSCRIPT else part
+        lesson.path(part, folder).write_text(text, encoding="utf-8")
 
 
-def test_push_should_save_the_paid_transcript_first(tmp_path: Path) -> None:
-    """A failed upload must not cost the raw transcript, or it is paid for again."""
+def test_push_should_save_what_was_paid_for_first(tmp_path: Path) -> None:
+    """A failed upload must not cost what was paid for, or it is paid for again."""
     lesson = _lesson(Part.RECORDING)
     _write_all(lesson, tmp_path)
     storage = _MemoryStorage(refuses=Part.AUDIO)
@@ -165,7 +184,7 @@ def test_push_should_save_the_paid_transcript_first(tmp_path: Path) -> None:
     with pytest.raises(OSError, match="can't save audio"):
         push(storage, lesson, tmp_path)
 
-    assert set(storage.saved) == {Part.RAW}
+    assert set(storage.saved) == {Part.RAW, Part.TRANSCRIPT, Part.CONVERSATION}
 
 
 def test_push_should_save_the_notes_last(tmp_path: Path) -> None:
@@ -191,18 +210,16 @@ def test_push_should_refuse_a_file_it_does_not_know(tmp_path: Path) -> None:
     assert storage.saved == {Part.RAW: "paid for"}
 
 
-def test_push_command_should_say_when_a_transcript_was_not_replaced(
-    tmp_path: Path,
-) -> None:
-    """A second clean transcript is never dropped without a word."""
+def test_push_command_should_say_what_was_not_replaced(tmp_path: Path) -> None:
+    """A conversation voiced a second time is never dropped without a word."""
     folder = tmp_path / "2026-12-16"
     folder.mkdir()
-    (folder / "2026-12-16.txt").write_text("نَعَمْ.", encoding="utf-8")
-    storage = _MemoryStorage(_lesson(Part.RAW, Part.TRANSCRIPT))
+    (folder / "2026-12-16-conversation.mp3").write_text("paid for", encoding="utf-8")
+    storage = _MemoryStorage(_lesson(Part.RAW, Part.CONVERSATION))
 
     said = run_push(storage, argparse.Namespace(folder=str(folder)))
 
-    assert "already in storage was kept" in said
+    assert "not replaced: conversation" in said
     assert storage.saved == {}
 
 

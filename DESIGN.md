@@ -158,7 +158,7 @@ codebase are `_normalize` (gain to −20 dBFS) and concatenation with
 `AudioSegment.silent()`. **No time-stretching anywhere.**
 
 Two things make a lesson conversation *feel* slower than the speech actually is:
-the 700 ms gap between turns and the 1,600 ms gap at a section break
+the 700 ms gap between sentences and the 1,600 ms gap at a section break
 ([scripts/script.py](scripts/script.py)), and fully vocalised Arabic, which gives the model every
 short vowel to articulate and tends to draw out delivery relative to bare script.
 
@@ -215,7 +215,7 @@ nothing, and a line with no notes keys exactly as it would without this rule.
 - **Shadowing audio and Anki skip a content-policy refusal** and log the clip as
   blocked, so one refused line never sinks a whole section. Everything those runs
   log goes to `generate.log` in the run directory; check it after a render.
-- **A lesson conversation stops on a refusal instead**, because a skipped turn
+- **A lesson conversation stops on a refusal instead**, because a skipped line
   would leave a silent hole mid-dialogue. `kallim script` writes no log file.
 
 ---
@@ -223,8 +223,8 @@ nothing, and a line with no notes keys exactly as it would without this rule.
 ## Render targets
 
 Shadowing audio and Anki render the chunk bank. Shadowing audio also renders
-reading material from an approved transcript. Lesson transcripts and lesson conversations come from a lesson
-recording instead; the conversations share only the audio machinery.
+reading material from an approved transcript. Lesson transcripts come from a lesson
+recording instead, and lesson conversations are those transcripts voiced.
 
 ### 1. Shadowing audio (`kallim shadow`, `kallim generate`)
 
@@ -266,23 +266,23 @@ Active recall and testing. Also i+0 by design.
 
 ### 3. Lesson conversations (`kallim script`)
 
-A recorded lesson distilled into a clean two-voice dialogue: Arabic at
-conversation length, for listening rather than drilling. **Its source is a
-lesson recording, not `chunks.csv`** — the same distillation pass also harvests
-chunks, but the two outputs are independent and are not derived from each other.
+A clean [lesson transcript](#4-lesson-transcripts-clean-transcript), voiced: Arabic at conversation length, to listen to and
+speak along with rather than drill.
 
-- Input: a conversation page written to the convention in
-  [distil-lesson](.claude/skills/distil-lesson/SKILL.md), saved as markdown.
+- Input: a transcript in the layout of
+  [the transcript rubric](rubrics/transcript.md#5-the-layout). The parser is
+  strict, because a layout slip would drop a sentence or put it in the wrong voice.
 - Two voices in one dialect, so the voice is selected by `Speaker`, not
   `Register`. That is the reason the synthesiser depends on the `Speech` port
   rather than on `Utterance`.
-- Arabic only. The English gloss is on the page for reading and is never voiced,
-  so a conversation's credit cost is its Arabic character count.
-- Fixed gaps between turns and longer ones at a section break (values under
+- Arabic only. The English is there to read and is never voiced, so a
+  conversation's credit cost is its Arabic character count. A sentence the same
+  person repeats is paid for once.
+- Fixed gaps between sentences and longer ones at a section break (values under
   [Speech rate](#speech-rate)); no pause to speak in.
 - Cached in `audio-scripts/`, deliberately apart from `audio/`: `prune` deletes
-  anything in `audio/` that no chunk produces, which would be every turn.
-- Output: `output/<run>/<name>.mp3` and a numbered transcript 1:1 with the page.
+  anything in `audio/` that no chunk produces, which would be every sentence.
+- Output: `<transcript's name>-conversation.mp3`, beside the transcript.
 
 ### 4. Lesson transcripts (`clean-transcript`)
 
@@ -305,19 +305,19 @@ flowchart TB
   src["Recordings, notes, reading material"]
   src --> bank["chunks.csv"]
   src --> clean["Lesson transcript (clean-transcript)"]
-  src --> page["Lesson page (distil-lesson)"]
+  src --> bank2["Vocab from corrections (distil-lesson)"]
   src --> csv["Reading-material CSV (shadow)"]
   bank --> shadow1["Shadowing audio"]
   bank --> anki["Anki cards"]
   csv --> shadow2["Shadowing audio"]
-  page --> conv["Lesson conversation"]
+  clean --> conv["Lesson conversation"]
+  bank2 --> bank
 ```
 
-One recorded lesson feeds three outputs (a transcript to read, chunks from its repair
-points and a conversation from its substance), each made from the raw transcript
-directly. Deriving the chunks from the finished conversation instead would lose
-every correction the distillation smoothed away, which is the material worth
-keeping.
+A lesson's clean transcript and the chunks from its repair points are each made
+from the raw transcript. Deriving the chunks from the clean one instead would lose
+every correction the cleaning smoothed away, which is the material worth keeping.
+The conversation is the clean transcript, voiced.
 
 ---
 
@@ -356,7 +356,7 @@ kallim/
 │   ├── transcript.py    # the one shadowing transcript layout
 │   ├── generate.py      # shadowing audio for every topic
 │   ├── generate_anki.py # Anki deck
-│   ├── script.py        # lesson page -> two-voice conversation MP3
+│   ├── script.py        # clean transcript -> two-voice conversation MP3
 │   ├── transcribe.py    # lesson recording -> MP3 and raw transcript
 │   ├── extract_audio.py # recording -> small MP3
 │   ├── drive.py         # Google Drive as the place lessons are kept

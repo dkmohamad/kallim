@@ -44,6 +44,7 @@ _NAMES = {
     Part.AUDIO: "audio.mp3",
     Part.RAW: "raw transcript.txt",
     Part.TRANSCRIPT: "transcript.txt",
+    Part.CONVERSATION: "conversation.mp3",
     Part.NOTES: "NOTES.txt",
 }
 
@@ -129,7 +130,7 @@ class _Folder:
         return lesson
 
     def _recordings(self) -> list[_File]:
-        """Any audio or video that isn't the MP3 kallim made."""
+        """Any audio or video kallim didn't make."""
         return [
             file
             for file in self.files

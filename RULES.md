@@ -18,7 +18,7 @@ The request sets the mode, and a session stays in it until the learner changes i
 
 Turning material into chunks is a task, not a mode: it is
 [`extract-vocab`](.claude/skills/extract-vocab/SKILL.md) (or
-[`distil-lesson`](.claude/skills/distil-lesson/SKILL.md) for a raw recording),
+[`distil-lesson`](.claude/skills/distil-lesson/SKILL.md) for a raw transcript),
 and what makes a good card is the
 [chunk rubric](rubrics/chunks.md). Always capture a
 cultural formula, whatever the material, in its natural place in a sentence:

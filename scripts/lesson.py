@@ -2,7 +2,7 @@
 
 ``fetch`` copies the oldest lesson waiting into a local folder, and ``push`` puts
 what was made there back with the lesson. What happens in between isn't decided
-here: the caller transcribes, cleans and writes the notes.
+here: the caller transcribes, cleans, voices and writes the notes.
 
 Where lessons are kept is behind ``LessonStorage``; ``cli.py`` chooses which one.
 """
@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import NewType, Protocol
 
 from .config import TRANSCRIPTS_DIR
-from .transcribe import MP3_SUFFIX, RAW_SUFFIX, TURN_PREFIX
+from .script import CONVERSATION_SUFFIX, Script
+from .transcribe import MP3_SUFFIX, RAW_SUFFIX
 from .utils import setup_logging
 
 __all__ = [
@@ -39,6 +40,7 @@ class Part(StrEnum):
     AUDIO = "audio"
     RAW = "raw transcript"
     TRANSCRIPT = "transcript"
+    CONVERSATION = "conversation"
     NOTES = "notes"
 
 
@@ -48,16 +50,24 @@ _SUFFIXES = {
     Part.AUDIO: MP3_SUFFIX,
     Part.RAW: RAW_SUFFIX,
     Part.TRANSCRIPT: ".txt",
+    Part.CONVERSATION: CONVERSATION_SUFFIX,
     Part.NOTES: "-notes.txt",
 }
 
 # What a lesson can be worked from, the furthest along first, so that no step is
 # paid for twice.
-_SOURCES = (Part.RAW, Part.AUDIO, Part.RECORDING)
+_SOURCES = (Part.TRANSCRIPT, Part.RAW, Part.AUDIO, Part.RECORDING)
 
-# The raw transcript goes first, because it was paid for, and the notes last,
-# because they mark the lesson as dealt with.
-_PUSH_ORDER = (Part.RAW, Part.AUDIO, Part.RECORDING, Part.TRANSCRIPT, Part.NOTES)
+# What was paid for goes first, with the transcript the conversation was made from,
+# and the notes last, because they mark the lesson as dealt with.
+_PUSH_ORDER = (
+    Part.RAW,
+    Part.TRANSCRIPT,
+    Part.CONVERSATION,
+    Part.AUDIO,
+    Part.RECORDING,
+    Part.NOTES,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,8 +127,9 @@ def push(storage: LessonStorage, lesson: Lesson, folder: Path) -> list[Part]:
     A part already in storage is left as it is, so this can be run after each step.
 
     Raises:
-        ValueError: If the transcript is empty or still the raw one, or if a file in
-            the folder isn't one of the lesson's, since it would be lost.
+        ValueError: If the transcript can't be voiced, since it couldn't be replaced
+            once saved, or if a file in the folder isn't one of the lesson's, since
+            it would be lost.
     """
     here = [part for part in _PUSH_ORDER if lesson.path(part, folder).exists()]
     new = [part for part in here if part not in lesson.parts]
@@ -130,7 +141,11 @@ def push(storage: LessonStorage, lesson: Lesson, folder: Path) -> list[Part]:
         names = ", ".join(sorted(path.name for path in strays))
         raise ValueError(f"not part of the {lesson.date} lesson: {names}")
     if Part.TRANSCRIPT in new:
-        _check_clean(lesson.path(Part.TRANSCRIPT, folder))
+        transcript = lesson.path(Part.TRANSCRIPT, folder)
+        try:
+            Script.parse(transcript.read_text(encoding="utf-8"))
+        except ValueError as error:
+            raise ValueError(f"{transcript}: {error}") from error
     for part in new:
         if part is not Part.RAW:
             storage.save(lesson.id, part, lesson.path(part, folder))
@@ -155,8 +170,9 @@ def run_fetch(storage: LessonStorage, _args: argparse.Namespace) -> str:
             f"Folder: {folder}",
             *(
                 f"  {part}: {lesson.path(part, folder)}"
-                for part in (Part.RAW, Part.TRANSCRIPT, Part.NOTES)
+                for part in (Part.RAW, Part.TRANSCRIPT, Part.CONVERSATION, Part.NOTES)
             ),
+            f"Already in storage: {', '.join(sorted(lesson.parts))}",
             f"Still waiting after this one: {len(rest)}",
         ]
     )
@@ -175,22 +191,13 @@ def run_push(storage: LessonStorage, args: argparse.Namespace) -> str:
         raise LookupError(f"no lesson in storage for {folder}")
     pushed = push(storage, lesson, folder)
     done = f"Pushed: {', '.join(pushed)}." if pushed else "Nothing new to push."
-    if (
-        Part.TRANSCRIPT in lesson.parts
-        and lesson.path(Part.TRANSCRIPT, folder).exists()
-    ):
-        done += (
-            " The transcript already in storage was kept."
-            " To replace it, delete it there first."
-        )
+    kept = [
+        part
+        for part in Part
+        if part in lesson.parts and lesson.path(part, folder).exists()
+    ]
+    if kept:
+        done += f" Already in storage, not replaced: {', '.join(kept)}."
     if Part.NOTES in lesson.parts.union(pushed):
         return done
     return f"{done} The lesson is still waiting, because it has no notes."
-
-
-def _check_clean(transcript: Path) -> None:
-    text = transcript.read_text(encoding="utf-8")
-    if not text.strip():
-        raise ValueError(f"{transcript} is empty")
-    if any(line.startswith(TURN_PREFIX) for line in text.splitlines()):
-        raise ValueError(f"{transcript} still has the raw transcript's speaker labels")

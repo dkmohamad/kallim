@@ -160,7 +160,7 @@ class Register(StrEnum):
 
 
 class Speaker(StrEnum):
-    """Who is talking in a two-voice lesson script.
+    """Who is talking in a two-voice lesson conversation.
 
     A script is one dialect spoken by two people, so ``Register`` cannot tell
     the voices apart — teacher and student are both ``MSA``. This is the second
@@ -174,12 +174,12 @@ class Speaker(StrEnum):
 
     @property
     def label(self) -> str:
-        """The Arabic name this speaker is written under in a script page."""
+        """The Arabic name this speaker is written under in a clean transcript."""
         return _SPEAKER_LABELS[self]
 
     @classmethod
     def from_label(cls, label: str) -> Speaker:
-        """The speaker written under ``label`` in a script page.
+        """The speaker written under ``label`` in a clean transcript.
 
         Raises:
             ValueError: If no speaker uses that label, listing the ones that do.

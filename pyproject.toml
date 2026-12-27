@@ -41,7 +41,7 @@ select = ["E501", "PLC0415", "T20"]
 # decode cached clips.
 "scripts/audio.py" = ["PLC0415"]
 "scripts/cache.py" = ["PLC0415"]
-# script.py renders a script page to audio, so it lazy-imports pydub for
+# script.py renders a clean transcript to audio, so it lazy-imports pydub for
 # the same reason: `kallim script` without --render is a pure parse-and-cost
 # pass and must not pay to load it.
 "scripts/script.py" = ["PLC0415"]

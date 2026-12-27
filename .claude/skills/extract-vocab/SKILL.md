@@ -4,9 +4,8 @@ description: >-
   Mine authentic Arabic chunks from a **clean** lesson transcript (a local file
   or a Notion page), the Arabic Scratchpad or another text file into chunks.csv — via a Sonnet first-pass
   agent plus the deterministic `kallim harvest` command. Vocab only: it does not
-  produce audio. For a recording that has no clean transcript, or when a
-  lesson conversation to listen to is also wanted, use `distil-lesson` instead —
-  that one reads the raw transcript and harvests vocab in the same pass. For
+  produce audio. For vocab from a lesson's corrections, use
+  `distil-lesson` instead, which reads the raw transcript. For
   English-then-Arabic audio to shadow, use `shadow`.
 user-invocable: true
 argument-hint: "<clean transcript path | recording title|date|url> | scratchpad | <file path>"

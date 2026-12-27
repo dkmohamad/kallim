@@ -98,9 +98,9 @@ def main() -> None:
     har.set_defaults(func=harvest.run)
 
     scr = sub.add_parser(
-        "script", help="Render a distilled lesson script into a two-voice MP3"
+        "script", help="Voice a clean lesson transcript as a two-voice Arabic MP3"
     )
-    scr.add_argument("script", help="Path to the script page exported as markdown")
+    scr.add_argument("transcript", help="The clean transcript. The MP3 goes beside it.")
     scr.add_argument(
         "--render",
         action="store_true",
@@ -109,7 +109,7 @@ def main() -> None:
     scr.add_argument(
         "--force",
         action="store_true",
-        help="Re-synthesise every turn even when the cached clip exists",
+        help="Re-synthesise every sentence even when its clip is cached",
     )
     scr.set_defaults(func=script.run)
 
