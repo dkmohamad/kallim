@@ -34,7 +34,8 @@ too.
   word, the question goes and the word is used in the learner's next sentence.
 - Each idea stays with the speaker who said it, even when turns are merged.
 - The teacher's turns stay close to what she said, put into correct Fuṣḥā only
-  where she slipped.
+  where she slipped. What she explains in English, apart from a word's meaning
+  (section 3), is put into Arabic, and noted.
 - What can't be recovered, or what the lesson left unsettled, is left out and
   listed in the notes. It is never guessed.
 - One lesson can swap the raw labels part-way through. Feminine address forms
@@ -95,4 +96,4 @@ Notes
   out.
 - The notes list what was left out as unclear or unsettled, any turn that is
   more composed than repaired, any slip of the teacher's that was changed and any
-  English word of hers that was replaced.
+  English of hers that was replaced or put into Arabic.
