@@ -1,7 +1,7 @@
 """Kallim — transcribe a lesson recording into a raw transcript.
 
-Takes the recording as it is, video included, and writes one paragraph per
-speaker turn::
+Takes any audio or video that ffmpeg can read, makes an MP3 of it unless it is one
+already, and writes one paragraph per speaker turn::
 
     SPEAKER S1: ...
 
@@ -23,10 +23,19 @@ from dotenv import load_dotenv
 
 from .audio import make_client, transcribe_recording
 from .config import TRANSCRIPTS_DIR
+from .extract_audio import extract_audio
 from .model import SpokenWord
 from .utils import setup_logging
 
-__all__ = ["RAW_SUFFIX", "TURN_PREFIX", "Turn", "run", "transcribe", "turns"]
+__all__ = [
+    "MP3_SUFFIX",
+    "RAW_SUFFIX",
+    "TURN_PREFIX",
+    "Turn",
+    "run",
+    "transcribe",
+    "turns",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +44,9 @@ RAW_SUFFIX = "-raw.txt"
 
 # What each turn in a raw transcript starts with, before its speaker's label.
 TURN_PREFIX = "SPEAKER "
+
+# What the MP3's file name ends with, after the same recording or date.
+MP3_SUFFIX = ".mp3"
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,15 +81,23 @@ def turns(words: Iterable[SpokenWord]) -> Iterator[Turn]:
 def transcribe(recording: Path, output: Path) -> int:
     """Write a recording's raw transcript, and return its number of turns.
 
-    This is the billed step.
+    An MP3 is made beside the transcript first, unless the recording is one. This
+    is the billed step.
 
     Raises:
+        OSError: If ffmpeg can't read all of the recording. Nothing is sent.
         ValueError: If no speech was found.
     """
     # Before the call, so an output directory that can't be created costs nothing.
     output.parent.mkdir(parents=True, exist_ok=True)
-    logger.info("Transcribing %s", recording)
-    words = transcribe_recording(make_client(), recording)
+    audio = recording
+    if recording.suffix.lower() != MP3_SUFFIX:
+        audio = output.with_name(_name_without_suffix(output) + MP3_SUFFIX)
+        extract_audio(recording, audio)
+    client = make_client()
+    # From here on, a failure may still have been billed.
+    logger.info("Sending %s to ElevenLabs", audio)
+    words = transcribe_recording(client, audio)
     spoken = [str(turn) for turn in turns(words)]
     if not spoken:
         raise ValueError(f"no speech found in {recording}")
@@ -99,3 +119,9 @@ def run(args: argparse.Namespace) -> str:
     load_dotenv()
     setup_logging()
     return f"Written: {output}  ({transcribe(recording, output)} turns)"
+
+
+def _name_without_suffix(output: Path) -> str:
+    if output.name.endswith(RAW_SUFFIX):
+        return output.name.removesuffix(RAW_SUFFIX)
+    return output.stem

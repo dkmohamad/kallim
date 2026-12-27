@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from scripts.extract_audio import extract_audio
-from scripts.model import DamagedError
 
 
 @pytest.fixture
@@ -48,10 +47,15 @@ def test_extract_audio_should_fail_on_a_damaged_recording(
 ) -> None:
     """Half a video is an error, although ffmpeg itself succeeds on it.
 
-    Otherwise half a lesson would be transcribed and look complete.
+    Otherwise half a lesson would be transcribed and look complete. The partial
+    MP3 goes too, so that it is never saved as the lesson's audio.
     """
     whole = video.read_bytes()
     video.write_bytes(whole[: len(whole) // 2])
 
-    with pytest.raises(DamagedError, match="can't read all of"):
-        extract_audio(video, tmp_path / "lesson.mp3")
+    output = tmp_path / "lesson.mp3"
+
+    with pytest.raises(OSError, match="can't read all of"):
+        extract_audio(video, output)
+
+    assert not output.exists()

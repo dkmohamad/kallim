@@ -357,10 +357,10 @@ kallim/
 │   ├── generate.py      # shadowing audio for every topic
 │   ├── generate_anki.py # Anki deck
 │   ├── script.py        # lesson page -> two-voice conversation MP3
-│   ├── transcribe.py    # lesson recording -> raw transcript
+│   ├── transcribe.py    # lesson recording -> MP3 and raw transcript
 │   ├── extract_audio.py # recording -> small MP3
 │   ├── drive.py         # Google Drive as the place lessons are kept
-│   ├── lesson.py        # a lesson, its parts and the steps to a clean transcript
+│   ├── lesson.py        # a lesson's parts, fetched from storage and pushed back
 │   ├── harvest.py       # vocab candidates -> appended, validated chunks
 │   ├── lint.py          # bank validation
 │   ├── plan.py          # dry-run cost reporting

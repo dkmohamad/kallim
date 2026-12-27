@@ -36,8 +36,7 @@ for shadowing and wrong for harvesting: the broken attempt is the signal
 
 `$ARGUMENTS` is its path. Read **all** of it, in parts if it is long, before
 writing anything. If it isn't an Arabic lesson, write no transcript and
-say why. If it came from `uv run kallim lesson prepare`, put the reason in a file
-and set the lesson aside with the `lesson stop` command `prepare` printed.
+say why.
 
 ### 2. Establish who is speaking
 
@@ -66,13 +65,14 @@ cut short to fit.
    leave the line and say why in step 5.
 3. Dispatch it once more, with both paths and the faults you fixed. Fix what it
    reports the same way, and don't dispatch a third time. Where the raw still
-   doesn't settle what was said, leave it out and add it to the notes.
+   doesn't settle what was said, leave it out and add it to the
+   transcript's Notes section.
 
 ### 5. Report
 
 - The section count and how many turns each speaker has
 - **Whether the speaker labels were swapped**, and how you determined it
-- What the notes list, and what the review found
+- What the transcript's Notes section lists, and what the review found
 
 ## Guardrails
 

@@ -164,26 +164,7 @@ def main() -> None:
     )
     shd.set_defaults(func=shadow.run)
 
-    trn = sub.add_parser(
-        "transcribe", help="Transcribe a lesson recording (audio or video)"
-    )
-    trn.add_argument("recording", help="Path to the recording")
-    trn.add_argument(
-        "--output",
-        "-o",
-        help="Transcript path (default: transcripts/<recording>-raw.txt)",
-    )
-    trn.add_argument(
-        "--force",
-        action="store_true",
-        help="Transcribe again, and pay again, even when the transcript exists",
-    )
-    trn.set_defaults(func=transcribe.run)
-
-    les = sub.add_parser(
-        "lesson", help="Process a lesson in the shared drive (cloud only)"
-    )
-    _add_lesson_commands(les)
+    _add_lesson_commands(sub.add_parser)
 
     voices = sub.add_parser("voices", help="List available ElevenLabs voices")
     voices.set_defaults(func=generate.list_installed_voices)
@@ -220,23 +201,37 @@ def main() -> None:
         print(output)
 
 
-def _add_lesson_commands(parser: argparse.ArgumentParser) -> None:
-    les_sub = parser.add_subparsers(dest="lesson_command", required=True)
-    prep = les_sub.add_parser(
-        "prepare",
-        help="Get the oldest waiting lesson's MP3 and raw transcript",
-        description="Can take 30 minutes. Run it in the background: a run that is "
-        "killed leaves no note, and may be paid for again.",
+def _add_lesson_commands(add_parser: Callable[..., argparse.ArgumentParser]) -> None:
+    trn = add_parser(
+        "transcribe",
+        help="Transcribe a lesson recording (audio or video)",
+        description="Waits up to 30 minutes for ElevenLabs. Run a long one in the "
+        "background: a run that is killed may still be charged.",
     )
-    prep.set_defaults(func=_with_drive(lesson.run_prepare))
-    fin = les_sub.add_parser("finish", help="Save a lesson's clean transcript")
-    fin.add_argument("lesson", help="The lesson's id, from `prepare`")
-    fin.add_argument("transcript", help="The clean transcript")
-    fin.set_defaults(func=_with_drive(lesson.run_finish))
-    stop = les_sub.add_parser("stop", help="Set aside a lesson that can't be cleaned")
-    stop.add_argument("lesson", help="The lesson's id, from `prepare`")
-    stop.add_argument("note", help="A text file saying why")
-    stop.set_defaults(func=_with_drive(lesson.run_stop))
+    trn.add_argument("recording", help="Path to the recording")
+    trn.add_argument(
+        "--output",
+        "-o",
+        help="Transcript path (default: transcripts/<recording>-raw.txt). "
+        "An MP3 made from the recording goes beside it.",
+    )
+    trn.add_argument(
+        "--force",
+        action="store_true",
+        help="Transcribe again, and pay again, even when the transcript exists",
+    )
+    trn.set_defaults(func=transcribe.run)
+
+    ftc = add_parser(
+        "fetch", help="Copy the oldest waiting lesson from shared storage (cloud only)"
+    )
+    ftc.set_defaults(func=_with_drive(lesson.run_fetch))
+
+    psh = add_parser(
+        "push", help="Save a fetched lesson's new files to shared storage (cloud only)"
+    )
+    psh.add_argument("folder", help="The folder that `fetch` made")
+    psh.set_defaults(func=_with_drive(lesson.run_push))
 
 
 def _with_drive(

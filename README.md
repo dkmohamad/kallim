@@ -14,13 +14,15 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Listen to a lesson as a clean conversation | `/distil-lesson <recording>` | An Arabic-only two-voice MP3 and a Notion page, plus vocab candidates from the lesson's corrections |
 | Read and shadow a lesson instead of relistening to it | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | An MP3, the raw transcript and a clean one in Arabic and English, in that folder |
 | Clean a raw transcript I already have | `/clean-transcript <file>` | The same clean transcript, beside the raw one |
-| Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file in `transcripts/`, with each speaker marked |
+| Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file with each speaker marked, and an MP3, both in `transcripts/` |
 | Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Drill cards | `uv run kallim anki` | An Anki deck (`.apkg`) to import |
 
-A lesson the daily task has to set aside gets a `PROBLEM.txt` note in its folder:
-delete the note to try again. A folder with no date, or with two recordings and
-nothing made from them yet, is skipped without one.
+The daily task leaves a `NOTES.txt` in each lesson it has dealt with, saying
+whether it was processed and anything that went wrong. To have one done again,
+delete its notes and its clean transcript. The raw transcript is reused, and a
+lesson without one is paid for again. A folder with no date, or with two
+recordings and nothing made from them yet, is skipped without notes.
 
 Two words mean one thing each here:
 
@@ -73,13 +75,12 @@ uv run kallim anki --no-audio                 # text-only cards, no API calls
 uv run kallim script scratch/damascus.md
 uv run kallim script scratch/damascus.md --render
 
-# A lesson recording, audio or video → raw transcript (bills ElevenLabs)
+# A lesson recording, audio or video → MP3 and raw transcript (bills ElevenLabs)
 uv run kallim transcribe lesson.mp4
 
 # A lesson in the shared drive (only in the cloud environment)
-uv run kallim lesson prepare                  # oldest waiting lesson → MP3 and raw transcript
-uv run kallim lesson finish <lesson> <file>   # save the clean transcript in its folder
-uv run kallim lesson stop <lesson> <file>     # set it aside, with a note saying why
+uv run kallim fetch                           # oldest waiting lesson → a local folder
+uv run kallim push <folder>                   # its new files → the lesson's own folder
 
 # The chunk bank
 uv run kallim harvest scratch/vocab_pairs.csv # dedup, id, validate, append, lint
@@ -265,8 +266,8 @@ bank voice and a `Speaker` picks a conversation voice. A missing one is reported
 up front, naming the variable, rather than failing part-way through a paid run.
 `uv run kallim voices` lists the voice ids on your account.
 
-`kallim lesson` doesn't read `.env`. It takes `ELEVENLABS_API_KEY` and `DRIVE_ID`,
-the Arabic shared drive's id, from the cloud environment's own variables.
+`kallim fetch` and `kallim push` need `DRIVE_ID`, the Arabic shared drive's id.
+They run only in the cloud environment, which sets it and adds the Google login.
 
 ## Claude Code skills
 

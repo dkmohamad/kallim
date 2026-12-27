@@ -11,7 +11,6 @@ from requests import Session
 
 from scripts.drive import DriveStorage
 from scripts.lesson import LessonId, Part
-from scripts.model import DamagedError
 
 _DRIVE = "drive-id"
 _LESSON = LessonId("folder")
@@ -114,7 +113,7 @@ def test_lessons_should_know_each_part_by_its_name() -> None:
         _file("2026-12-16 recording.mp3", "audio/mpeg"),
         _file("2026-12-16 raw transcript.txt"),
         _file("2026-12-16 transcript.txt"),
-        _file("2026-12-16 PROBLEM.txt"),
+        _file("2026-12-16 NOTES.txt"),
     ]
 
     [whole] = _drive(_FakeHttp([_folder(), audio, *others])).lessons()
@@ -197,7 +196,7 @@ def test_load_should_fail_when_the_file_is_damaged(tmp_path: Path) -> None:
     """A download cut short is an error, not a success."""
     raw = _file("2026-12-16 raw transcript.txt", md5="wrong")
 
-    with pytest.raises(DamagedError, match="does not match"):
+    with pytest.raises(OSError, match="does not match"):
         _drive(_FakeHttp([_folder(), raw])).load(_LESSON, Part.RAW, tmp_path / "raw")
 
 
@@ -232,5 +231,5 @@ def test_save_should_fail_when_the_copy_is_damaged(transcript: Path) -> None:
     """A saved file that differs from the local one is an error, not a success."""
     http = _FakeHttp([_folder()], md5="wrong")
 
-    with pytest.raises(DamagedError, match="does not match"):
+    with pytest.raises(OSError, match="does not match"):
         _drive(http).save(_LESSON, Part.TRANSCRIPT, transcript)

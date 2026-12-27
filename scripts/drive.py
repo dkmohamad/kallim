@@ -20,7 +20,6 @@ from typing import Any, Self
 from requests import Session
 
 from .lesson import Lesson, LessonId, Part
-from .model import DamagedError
 
 __all__ = ["DriveStorage", "make_drive_storage"]
 
@@ -45,7 +44,7 @@ _NAMES = {
     Part.AUDIO: "audio.mp3",
     Part.RAW: "raw transcript.txt",
     Part.TRANSCRIPT: "transcript.txt",
-    Part.PROBLEM: "PROBLEM.txt",
+    Part.NOTES: "NOTES.txt",
 }
 
 
@@ -242,4 +241,4 @@ def _check_whole(path: Path, expected: str | None, remedy: str) -> None:
     with path.open("rb") as handle:
         actual = hashlib.file_digest(handle, "md5").hexdigest()
     if actual != expected:
-        raise DamagedError(f"{path} does not match its copy in Drive: {remedy}")
+        raise OSError(f"{path} does not match its copy in Drive: {remedy}")
