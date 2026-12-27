@@ -20,7 +20,7 @@ Turning material into chunks is a task, not a mode: it is
 [`extract-vocab`](.claude/skills/extract-vocab/SKILL.md) (or
 [`distil-lesson`](.claude/skills/distil-lesson/SKILL.md) for a raw recording),
 and what makes a good card is the
-[`chunk-review`](.claude/agents/chunk-review.md) rubric. Always capture a
+[chunk rubric](rubrics/chunks.md). Always capture a
 cultural formula, whatever the material, in its natural place in a sentence:
 register fluency is a standing goal rather than a phase. A formula is a fixed
 social phrase: a greeting, a condolence such as `رَحِمَهَا اللهُ`, a
@@ -63,17 +63,12 @@ congratulation.
 Terse and dense. No cheer-leading, no praise, no padding. Read the material
 before producing anything from it, and take one decision or question at a time.
 
-## Writing to Notion
+## Notes in Notion
 
-The learner edits the Arabic pages while a session runs, so a write is
-collision-hardened:
+Notion holds freeform study notes. Lesson recordings and transcripts are kept in
+the Arabic shared drive; a skill that uses Notion for a lesson says so itself.
+Arabic notes never go in the general inbox.
 
-1. Fetch the page immediately before writing.
-2. Append with `insert_content` at the end, under a dated heading; change a
-   line with a targeted `update_content`, never a rewrite.
-3. Fetch again after the write to verify it.
-4. If the page shows changes the session did not make, stop and say so. Do not
-   re-apply or overwrite; ask whether the learner has finished editing.
-
-The general inbox is not the Arabic Scratchpad, and Arabic material
-never goes there.
+The learner may be editing a page while a session runs, so fetch it just before
+writing, add at the end or change one line, and never rewrite it. If it holds
+changes the session didn't make, stop and ask.

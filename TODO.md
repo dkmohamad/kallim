@@ -11,6 +11,20 @@ removes are all in README under *Output* and *Anki workflow*.
 
 ## Open
 
+- **Move the remaining skills off Notion.** Lessons are kept in lesson storage
+  (`LessonStorage` in [scripts/lesson.py](scripts/lesson.py)), and Notion is only for freeform
+  notes. Three skills still depend on it, and the README describes them as they
+  are, so each change updates both:
+  - `distil-lesson` reads the raw transcript from the Recordings database and
+    writes the conversation as a Notion page. Both belong with the lesson. The
+    clean transcript is now that conversation, so `distil-lesson` only needs to
+    voice it and harvest the repair points.
+  - `shadow` publishes its transcript as a Notion page. It belongs beside its MP3.
+  - `extract-vocab` finds lessons in the Recordings database, and reads the
+    Scratchpad and its gap queue. A file path already works for a lesson.
+
+  The Notion ids in `CLAUDE.local.md` go when the last of them does.
+
 - **Gates that refuse a bad commit, as the shared policy promises.** The
   README now points contributors at `@casomoltd/tooling`'s public
   `docs/commit.md`, which says a commit that fails lint, breaks a test or
@@ -47,7 +61,7 @@ removes are all in README under *Output* and *Anki workflow*.
 - **The web player, parked on the `shadowing-player` branch.** A Next.js page
   that plays a lesson conversation with its lines in sync (line timings come
   from a VTT that the branch's `kallim script` also writes). It works and is
-  tested, but reading the Notion transcript while the audio plays covers the
+  tested, but reading the transcript while the audio plays covers the
   need with nothing to maintain. Revisit only if that stops being enough, for
   example when listening on the phone needs tap-to-replay a single line.
 

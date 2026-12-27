@@ -28,7 +28,7 @@ notes in Drive/Docs/GitHub, recordings. No single source of truth. This is a
 |-------------|-----------------------------------------|------------------------------------|
 | **Capture** | Scrappy inbox. Frictionless dumping.     | Notion page, Doc, voice note, etc. |
 | **Store**   | Structured single source of truth.      | `chunks.csv` (version-controlled)  |
-| **Study**   | Downstream [render targets](#render-targets). Disposable. | Shadowing MP3s, lesson conversations, Anki deck |
+| **Study**   | Downstream [render targets](#render-targets). Disposable. | Shadowing MP3s, lesson transcripts, lesson conversations, Anki deck |
 
 Trying to make one system do all three is what felt unwieldy.
 
@@ -55,7 +55,7 @@ Flat CSV (`chunks.csv`). One chunk per row. Columns:
 | `english`      | string   | Gloss / translation.                                         |
 | `register`     | enum     | `msa` / `egyptian` / `iraqi`                                 |
 | `topic`        | string   | What the chunk is *about*: one registered slug. `TOPICS` ([scripts/model.py](scripts/model.py)) maps each to a description and is rendered by `kallim tags`; a value outside it is rejected on construction. Which topic is under current study is **not** a column — that is a syllabus question, answered by `--section`. |
-| `priority`     | enum     | `high` for a chunk that is structurally high-leverage for building an argument (a frame, connector or stance marker), otherwise `normal`. A fact about the chunk, never learning state. The [chunk-review rubric](.claude/agents/chunk-review.md#4-priority) defines it. |
+| `priority`     | enum     | `high` for a chunk that is structurally high-leverage for building an argument (a frame, connector or stance marker), otherwise `normal`. A fact about the chunk, never learning state. The [chunk rubric](rubrics/chunks.md#4-priority) defines it. |
 
 ### Example
 
@@ -223,8 +223,8 @@ nothing, and a line with no notes keys exactly as it would without this rule.
 ## Render targets
 
 Shadowing audio and Anki render the chunk bank. Shadowing audio also renders
-reading material from an approved transcript. Lesson conversations come from a
-lesson recording instead, and share only the audio machinery.
+reading material from an approved transcript. Lesson transcripts and lesson conversations come from a lesson
+recording instead; the conversations share only the audio machinery.
 
 ### 1. Shadowing audio (`kallim shadow`, `kallim generate`)
 
@@ -284,7 +284,13 @@ chunks, but the two outputs are independent and are not derived from each other.
   anything in `audio/` that no chunk produces, which would be every turn.
 - Output: `output/<run>/<name>.mp3` and a numbered transcript 1:1 with the page.
 
-### 4. Podcast-style CI (future)
+### 4. Lesson transcripts (`clean-transcript`)
+
+A recorded lesson as one flowing conversation in Arabic and English, to read and
+shadow, written to [the transcript rubric](rubrics/transcript.md). The raw
+transcript stays beside it as the record.
+
+### 5. Podcast-style CI (future)
 
 Passive listening — comprehensible input with scaffolding. The bank is a
 to-learn pile, so the podcast generates *around* the chunks with settled
@@ -298,6 +304,7 @@ connective material, not just restitching them.
 flowchart TB
   src["Recordings, notes, reading material"]
   src --> bank["chunks.csv"]
+  src --> clean["Lesson transcript (clean-transcript)"]
   src --> page["Lesson page (distil-lesson)"]
   src --> csv["Reading-material CSV (shadow)"]
   bank --> shadow1["Shadowing audio"]
@@ -306,8 +313,8 @@ flowchart TB
   page --> conv["Lesson conversation"]
 ```
 
-One recorded lesson feeds two arms — chunks from its repair points, a
-conversation from its substance — but each is distilled from the raw transcript
+One recorded lesson feeds three outputs (a transcript to read, chunks from its repair
+points and a conversation from its substance), each made from the raw transcript
 directly. Deriving the chunks from the finished conversation instead would lose
 every correction the distillation smoothed away, which is the material worth
 keeping.
@@ -319,8 +326,8 @@ keeping.
 Every `kallim` command, with its flags, is in
 [README → Commands](README.md#commands), and the `.env` variables are in
 [README → Configuration](README.md#configuration). Dependencies are in
-`pyproject.toml`; the one system dependency is `ffmpeg`, which pydub needs for
-MP3 encoding.
+`pyproject.toml`; the one system dependency is `ffmpeg`, which
+pydub needs for MP3 encoding and `extract_audio.py` calls directly.
 
 ---
 
@@ -343,6 +350,7 @@ kallim/
 │   ├── config.py        # paths and constants
 │   ├── command.py       # what generate and anki share: scoping, dry runs
 │   ├── cache.py         # content-addressed audio cache + mp3 codec
+│   ├── anki_progress.py # which bank chunks are being learned in Anki
 │   ├── audio.py         # ElevenLabs adapters, quota, stitching
 │   ├── shadow.py        # shadowing audio from one transcript or topic
 │   ├── transcript.py    # the one shadowing transcript layout
@@ -350,6 +358,9 @@ kallim/
 │   ├── generate_anki.py # Anki deck
 │   ├── script.py        # lesson page -> two-voice conversation MP3
 │   ├── transcribe.py    # lesson recording -> raw transcript
+│   ├── extract_audio.py # recording -> small MP3
+│   ├── drive.py         # Google Drive as the place lessons are kept
+│   ├── lesson.py        # a lesson, its parts and the steps to a clean transcript
 │   ├── harvest.py       # vocab candidates -> appended, validated chunks
 │   ├── lint.py          # bank validation
 │   ├── plan.py          # dry-run cost reporting
@@ -357,7 +368,8 @@ kallim/
 │   ├── tags.py          # the topic registry, rendered
 │   └── utils.py         # ids, hashing, Arabic normalisation, CSV io, run dirs
 ├── tests/               # pytest suite
-├── .claude/             # skills, the chunk-review agent, the session hook
+├── rubrics/             # what a clean transcript and a good chunk look like
+├── .claude/             # skills and the review agents that apply the rubrics
 ├── audio/               # cached bank clips (content-addressed; prune walks this)
 ├── audio-scripts/       # cached conversation clips (prune never walks this)
 ├── audio-shadow/        # cached reading-material clips (prune never walks this)
@@ -370,7 +382,7 @@ kallim/
 
 ## Scope discipline
 
-Three outputs — shadowing audio, lesson conversations and an Anki deck — over
-one six-column bank. A new output, or a new column, needs a month of daily use
+Four outputs (lesson transcripts, shadowing audio, lesson conversations and an
+Anki deck) and one six-column bank. A new output, or a new column, needs a month of daily use
 of these first; anything else is the avoidance trap. The product idea stays
 parked until it works for Dave.

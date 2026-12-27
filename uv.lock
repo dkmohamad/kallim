@@ -460,6 +460,7 @@ dependencies = [
     { name = "genanki" },
     { name = "pydub" },
     { name = "python-dotenv" },
+    { name = "requests" },
 ]
 
 [package.dev-dependencies]
@@ -476,6 +477,7 @@ requires-dist = [
     { name = "genanki", specifier = ">=0.13.0" },
     { name = "pydub", specifier = ">=0.25.1" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
+    { name = "requests", specifier = ">=2.34.2" },
 ]
 
 [package.metadata.requires-dev]

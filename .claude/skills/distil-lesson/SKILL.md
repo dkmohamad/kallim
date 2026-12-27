@@ -95,11 +95,11 @@ stance markers (`أَعْتَقِدُ أَنَّ`, `بِالنِّسْبَةِ �
 (`كَيْفَ أَقُولُ …؟`, `مَا مَعْنَى …؟`). Take them even when they are one word
 mid-turn. The bank is starved of these and full of content sentences.
 
-**The harvest rubric lives in
-[extract-vocab](../extract-vocab/SKILL.md)** — which rows earn `priority=high`,
-how to emit a frame trapped inside a sentence, one surface form per row, and
-register fidelity. Read it and apply it; do not restate it here, or the two
-skills drift and the bank gets whichever copy ran.
+**The harvest rules live in [extract-vocab](../extract-vocab/SKILL.md)** (how to
+emit a frame trapped inside a sentence, one surface form per row, register
+fidelity) and the [chunk rubric](../../../rubrics/chunks.md#4-priority) (which
+rows earn `priority=high`). Read them and apply them; do not restate them here, or the
+copies drift and the bank gets whichever one ran.
 
 #### Writing them
 
@@ -120,28 +120,13 @@ chunks.csv`. Commit nothing.
 
 Now write the dialogue, to the page convention below.
 
-**Strip:** lesson mechanics (screen-sharing, "did you prepare something",
-scheduling), filler, repetition, and anything the transcript marks unclear.
-Gaps never become dead air.
-
-**Elevate the student's turns** into the Arabic he was reaching for. This is
-most of the work, not a tidy-up — expect to compose rather than correct, and
-expect that to dominate the effort.
-
-**Keep the teacher's turns close to what she said**, regularised to Fuṣḥā only
-where she slipped. Her Arabic is the evidence; do not improve it.
-
-**Keep instructive exchanges as dialogue.** A correction the student needed
-(`كَبِير فِي السِّنّ` → `عَرِيقَة`) is worth hearing in the script, not just in
-the harvest.
+Write it to sections 1 and 2 of the
+[transcript rubric](../../../rubrics/transcript.md) and the No English rule in
+section 3, with the notes section 5 describes at the foot of the page. Read them first; they are the only copy.
+Expect composing the student's turns to be most of the work.
 
 **The teacher is never named**, per the shared rules: `المعلِّمة` in the
 speaker label, `يَا أُسْتَاذَة` in address.
-
-**Flag what the lesson did not settle.** A disputed etymology, a wobbling
-attribution, a fact that sounded uncertain: leave it out of the script and note
-it at the foot of the page. Do not resolve it by picking one. Also note every
-uncorrected slip you fixed — those are your edits, not hers.
 
 ### 4. The page convention
 

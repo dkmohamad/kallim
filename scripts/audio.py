@@ -79,10 +79,13 @@ class Quota:
 
 
 def make_client() -> ElevenLabs:
-    """Build the ElevenLabs client from ELEVENLABS_API_KEY (KeyError if unset)."""
+    """Build the ElevenLabs client from ELEVENLABS_API_KEY (KeyError if unset).
+
+    A stray newline is stripped, because the client's error would quote the key.
+    """
     from elevenlabs.client import ElevenLabs
 
-    return ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
+    return ElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"].strip())
 
 
 def get_quota() -> Quota | None:

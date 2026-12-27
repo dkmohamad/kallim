@@ -7,7 +7,7 @@ matters is that a missing one is caught before anything is billed.
 
 import pytest
 
-from scripts.audio import voice_map
+from scripts.audio import make_client, voice_map
 from scripts.model import Register, Speaker
 
 
@@ -29,8 +29,7 @@ def test_one_convention_covers_both_voice_axes(
 ) -> None:
     """Registers and Speakers use the same lookup, so there is one place to set.
 
-    Guards against the two axes drifting back into separate config files, which
-    is what this replaced: two files doing one job.
+    Guards against the two axes drifting into separate config files.
     """
     _set(
         monkeypatch,
@@ -69,3 +68,20 @@ def test_an_empty_voice_counts_as_missing(monkeypatch: pytest.MonkeyPatch) -> No
     _set(monkeypatch, teacher="v-teacher", david="")
     with pytest.raises(ValueError, match="ELEVENLABS_VOICE_DAVID"):
         voice_map(Speaker)
+
+
+def test_client_should_not_get_a_key_with_a_stray_newline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The key is stripped, because the client's error for a bad one quotes it."""
+    keys: list[str] = []
+
+    def record(*, api_key: str) -> None:
+        keys.append(api_key)
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "key\n")
+    monkeypatch.setattr("elevenlabs.client.ElevenLabs", record)
+
+    make_client()
+
+    assert keys == ["key"]

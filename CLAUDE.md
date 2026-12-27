@@ -1,7 +1,7 @@
 # Kallim Project Instructions
 
 How Claude behaves in an Arabic session (the modes, tashkīl, corrections,
-Notion writes) is [RULES.md](RULES.md), which the claude.ai project also syncs.
+Notion notes) is [RULES.md](RULES.md), which the claude.ai project also syncs.
 
 The skills' Notion page and data-source ids live in an untracked
 `CLAUDE.local.md`, under "Notion ids": the Recordings data source, the Arabic

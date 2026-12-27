@@ -11,11 +11,16 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Shadow something I'm reading (YouTube, podcast, a text) | `/shadow <notion url \| file \| pasted text>` | An English → pause → Arabic MP3, and its transcript as a Notion page |
 | Shadow a topic from my chunk library | `/shadow --topic <topic>` | The same, from the bank's rows on that topic |
 | Shadow what I'm learning in Anki | `/shadow --anki` | The same, from the cards in learning or a young review, refreshed in place on Drive |
-| Listen to a lesson as a clean conversation | `/distil-lesson <recording>`, or `/distil-due` to pick the newest | An Arabic-only two-voice MP3 and a Notion page, plus vocab candidates from the lesson's corrections |
-| Read a lesson instead of relistening to it | `/clean-transcript <recording>` | A cleaned bilingual transcript, written back to Notion |
+| Listen to a lesson as a clean conversation | `/distil-lesson <recording>` | An Arabic-only two-voice MP3 and a Notion page, plus vocab candidates from the lesson's corrections |
+| Read and shadow a lesson instead of relistening to it | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | An MP3, the raw transcript and a clean one in Arabic and English, in that folder |
+| Clean a raw transcript I already have | `/clean-transcript <file>` | The same clean transcript, beside the raw one |
 | Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file in `transcripts/`, with each speaker marked |
 | Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Drill cards | `uv run kallim anki` | An Anki deck (`.apkg`) to import |
+
+A lesson the daily task has to set aside gets a `PROBLEM.txt` note in its folder:
+delete the note to try again. A folder with no date, or with two recordings and
+nothing made from them yet, is skipped without one.
 
 Two words mean one thing each here:
 
@@ -24,8 +29,9 @@ Two words mean one thing each here:
 - **A lesson conversation** is Arabic only, in two voices, at conversation
   pace. It's for listening.
 
-Every audio output has its transcript in Notion, so you read along while you
-listen. The rules all of this Arabic follows are in
+Shadowing and lesson-conversation audio comes with a transcript, so you read
+along while you listen: in Notion from `/shadow` and `/distil-lesson`, and beside
+the MP3 in `output/` from `generate`. The rules all of this Arabic follows are in
 [DESIGN.md](DESIGN.md#rules-for-arabic-content).
 
 ## Prerequisites
@@ -70,6 +76,11 @@ uv run kallim script scratch/damascus.md --render
 # A lesson recording, audio or video → raw transcript (bills ElevenLabs)
 uv run kallim transcribe lesson.mp4
 
+# A lesson in the shared drive (only in the cloud environment)
+uv run kallim lesson prepare                  # oldest waiting lesson → MP3 and raw transcript
+uv run kallim lesson finish <lesson> <file>   # save the clean transcript in its folder
+uv run kallim lesson stop <lesson> <file>     # set it aside, with a note saying why
+
 # The chunk bank
 uv run kallim harvest scratch/vocab_pairs.csv # dedup, id, validate, append, lint
 uv run kallim lint                            # or: uv run kallim lint egyptian.csv
@@ -83,8 +94,8 @@ uv run kallim voices                          # voice ids on your account
 `transcribe` writes to `transcripts/` by default, which is gitignored because
 lessons are private. It won't overwrite an existing transcript: use `--output`
 for another recording with the same name, or `--force` to pay again and replace
-it. `/distil-lesson` and `/clean-transcript` read the transcript from the
-lesson's Notion page, so paste it in there first.
+it. `/clean-transcript` reads that file. `/distil-lesson` reads the transcript
+from the lesson's Notion page, so paste it in there first.
 
 `--force` (on `generate`, `anki` and `script`) re-synthesises everything and
 bills it all again. It's almost never what you want: see
@@ -154,7 +165,7 @@ Nor is "I need to learn this" a column. The CSV owns **content** and Anki owns
 **scheduling state** ([DESIGN.md](DESIGN.md#single-source-of-truth)); flagging a
 card is Anki's job and is never synced back. `priority` is a different kind of
 claim, true of the chunk whether or not you know it yet, so it belongs here; the
-[chunk-review rubric](.claude/agents/chunk-review.md#4-priority) defines it.
+[chunk rubric](rubrics/chunks.md#4-priority) defines it.
 
 `kallim lint` validates a whole bank. Per row: the register and priority must be
 enum members and the topic must be registered. Across rows: no duplicate ids, and no
@@ -184,8 +195,8 @@ cached apart in `audio-shadow/`, which prune never walks.
 Chunks come from **authentic** Arabic only: a teacher's own phrases or entries
 you captured yourself. Nothing is synthesised, and there's one way in:
 
-1. **Source:** a **cleaned** Notion lesson transcript, the Notion *Arabic —
-   Scratchpad* page, or a local text file.
+1. **Source:** a **clean** lesson transcript (a local file or a Notion
+   page), the Notion *Arabic — Scratchpad* page, or another text file.
 2. **Extract:** [`/extract-vocab <source>`](#claude-code-skills). A Sonnet sub-agent pulls the
    teacher-said and teacher-corrected chunks, assigns each a register and topic,
    and writes `scratch/vocab_pairs.csv`.
@@ -254,6 +265,9 @@ bank voice and a `Speaker` picks a conversation voice. A missing one is reported
 up front, naming the variable, rather than failing part-way through a paid run.
 `uv run kallim voices` lists the voice ids on your account.
 
+`kallim lesson` doesn't read `.env`. It takes `ELEVENLABS_API_KEY` and `DRIVE_ID`,
+the Arabic shared drive's id, from the cloud environment's own variables.
+
 ## Claude Code skills
 
 The skills live in `.claude/skills/`. Which one to reach for is the table at
@@ -263,10 +277,13 @@ The skills live in `.claude/skills/`. Which one to reach for is the table at
 |-------|------------|--------------|
 | **shadow** | `/shadow <source>`, `/shadow --topic <topic>` or `/shadow --anki` | Makes English → pause → Arabic shadowing audio from reading material, a bank topic or the cards being learned in Anki, and publishes its transcript to Notion. Reading material stops for your approval of a short-line transcript before anything is spent. |
 | **distil-lesson** | `/distil-lesson <recording>` | Turns one recorded lesson into an Arabic-only two-voice conversation page and MP3, and harvests vocab candidates from its corrections, in one pass over the **raw** transcript. |
-| **distil-due** | `/distil-due` | Checks whether a recorded lesson is waiting and hands the newest to `distil-lesson`. Answers in one line when there is nothing new; a session-start hook nudges after a few days. |
-| **clean-transcript** | `/clean-transcript <recording>` | Turns a raw lesson transcript into a cleaned, vocalised, bilingual one and writes it back to Notion. `extract-vocab` reads these. |
-| **extract-vocab** | `/extract-vocab <source>` | Mines authentic chunks from a cleaned transcript, the Scratchpad or a text file, then `kallim harvest` appends them to `chunks.csv`, uncommitted. |
+| **clean-transcript** | `/clean-transcript <file>` | Turns a raw lesson transcript into a flowing, vocalised, bilingual conversation to read and shadow, and has a review agent check it. `extract-vocab` reads these. |
+| **extract-vocab** | `/extract-vocab <source>` | Mines authentic chunks from a clean transcript, the Scratchpad or a text file, then `kallim harvest` appends them to `chunks.csv`, uncommitted. |
 | **review-chunks** | `/review-chunks --topic history` | Audits a slice of a bank for what `kallim lint` can't judge: drifted topic, unearned priority, a gloss that doesn't match, frames trapped in sentences, cards too long to drill. Proposes with reasons; never edits a bank. |
+
+The rules for a [clean transcript](rubrics/transcript.md) and a
+[good chunk](rubrics/chunks.md) are in `rubrics/`. The skills write to them, and
+the review agents in `.claude/agents/` check against them.
 
 Commits follow the public commit policy in `@casomoltd/tooling` (`docs/commit.md`),
 and this repo's hooks enforce it.

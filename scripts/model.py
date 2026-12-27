@@ -6,6 +6,8 @@ voice it's said in, and owns its content-addressed audio *identity* (``key``).
 Synthesis itself is done by the ``Synthesiser`` port (a callable), passed in by
 the caller; the resulting bytes live in the audio cache. A ``VocabEntry`` is a
 candidate row on its way to becoming a ``Chunk`` (see ``harvest``).
+
+It also holds the errors that more than one module raises or catches.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from .utils import content_hash
 __all__ = [
     "Chunk",
     "ContentBlockedError",
+    "DamagedError",
     "PlayableAudio",
     "Priority",
     "Register",
@@ -134,6 +137,10 @@ class Speech(Protocol):
 # caller (e.g. to ensure_cached), so the model declares the capability without
 # importing any audio library. Just a Callable — the port has a single operation.
 type Synthesiser = Callable[[Speech], PlayableAudio]
+
+
+class DamagedError(OSError):
+    """A recording, or a copy of one of its files, isn't whole."""
 
 
 class ContentBlockedError(RuntimeError):

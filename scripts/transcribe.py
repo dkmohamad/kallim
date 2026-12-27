@@ -26,9 +26,15 @@ from .config import TRANSCRIPTS_DIR
 from .model import SpokenWord
 from .utils import setup_logging
 
-__all__ = ["Turn", "run", "turns"]
+__all__ = ["RAW_SUFFIX", "TURN_PREFIX", "Turn", "run", "transcribe", "turns"]
 
 logger = logging.getLogger(__name__)
+
+# What a raw transcript's file name ends with, after its recording or date.
+RAW_SUFFIX = "-raw.txt"
+
+# What each turn in a raw transcript starts with, before its speaker's label.
+TURN_PREFIX = "SPEAKER "
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +45,7 @@ class Turn:
     text: str
 
     def __str__(self) -> str:
-        return f"SPEAKER {self.speaker}: {self.text}"
+        return f"{TURN_PREFIX}{self.speaker}: {self.text}"
 
 
 # Labels speech the transcriber could not attribute, so that it never reads as
@@ -60,10 +66,29 @@ def turns(words: Iterable[SpokenWord]) -> Iterator[Turn]:
         yield Turn(label, " ".join(word.text.strip() for word in group))
 
 
+def transcribe(recording: Path, output: Path) -> int:
+    """Write a recording's raw transcript, and return its number of turns.
+
+    This is the billed step.
+
+    Raises:
+        ValueError: If no speech was found.
+    """
+    # Before the call, so an output directory that can't be created costs nothing.
+    output.parent.mkdir(parents=True, exist_ok=True)
+    logger.info("Transcribing %s", recording)
+    words = transcribe_recording(make_client(), recording)
+    spoken = [str(turn) for turn in turns(words)]
+    if not spoken:
+        raise ValueError(f"no speech found in {recording}")
+    output.write_text("\n\n".join(spoken) + "\n", encoding="utf-8")
+    return len(spoken)
+
+
 def run(args: argparse.Namespace) -> str:
     """Transcribe a recording and write its raw transcript."""
     recording = Path(args.recording)
-    output = Path(args.output or TRANSCRIPTS_DIR / f"{recording.stem}-raw.md")
+    output = Path(args.output or TRANSCRIPTS_DIR / f"{recording.stem}{RAW_SUFFIX}")
     if output.exists() and not args.force:
         return (
             f"Nothing sent: {output} already exists.\n"
@@ -73,13 +98,4 @@ def run(args: argparse.Namespace) -> str:
 
     load_dotenv()
     setup_logging()
-    # Before the call, so an output directory that can't be created costs nothing.
-    output.parent.mkdir(parents=True, exist_ok=True)
-    logger.info("Transcribing %s", recording)
-    words = transcribe_recording(make_client(), recording)
-    spoken = [str(turn) for turn in turns(words)]
-    if not spoken:
-        raise ValueError(f"no speech found in {recording}")
-
-    output.write_text("\n\n".join(spoken) + "\n", encoding="utf-8")
-    return f"Written: {output}  ({len(spoken)} turns)"
+    return f"Written: {output}  ({transcribe(recording, output)} turns)"

@@ -1,15 +1,15 @@
 ---
 name: extract-vocab
 description: >-
-  Mine authentic Arabic chunks from a **cleaned** Notion lesson transcript, the
-  Arabic Scratchpad, or a text file into chunks.csv — via a Sonnet first-pass
+  Mine authentic Arabic chunks from a **clean** lesson transcript (a local file
+  or a Notion page), the Arabic Scratchpad or another text file into chunks.csv — via a Sonnet first-pass
   agent plus the deterministic `kallim harvest` command. Vocab only: it does not
-  produce audio. For a recording that has no cleaned transcript, or when a
+  produce audio. For a recording that has no clean transcript, or when a
   lesson conversation to listen to is also wanted, use `distil-lesson` instead —
   that one reads the raw transcript and harvests vocab in the same pass. For
   English-then-Arabic audio to shadow, use `shadow`.
 user-invocable: true
-argument-hint: "<cleaned recording title|date|url> | scratchpad | <file path>"
+argument-hint: "<clean transcript path | recording title|date|url> | scratchpad | <file path>"
 allowed-tools:
   - Read
   - Write
@@ -34,7 +34,8 @@ validation.
 `$ARGUMENTS` names **one** source:
 
 - `scratchpad` — the Notion *Arabic — Scratchpad* page.
-- a **cleaned** lesson recording — by title, date, or Notion URL.
+- a **clean** lesson transcript: a local file, or a Notion page by title, date or
+  URL.
 - a path to a local text file (transcript or notes).
 
 If `$ARGUMENTS` is empty, ask the user which source to use.
@@ -52,14 +53,16 @@ Follow these steps in order. Do NOT skip or reorder steps.
   (id in CLAUDE.local.md) to find it by
   title/date, then fetch it with `include_transcript: true`.
 
-  **Fail-fast — cleaned transcripts only.** The extractor needs a cleaned
-  transcript: bold **named** speaker labels (`**المعلِّمة:**` for the teacher,
-  `**ديفيد:**` for David) with a per-line italic English gloss. If
+  **Fail-fast — clean transcripts only.** The extractor needs a clean
+  transcript: **named** speaker labels (`المعلِّمة:` for the teacher, `ديفيد:`
+  for David), with the English under each Arabic sentence. If
   the fetched body lacks that format — raw ASR, `SPEAKER S2/S3` labels, no
   labels, or a non-lesson recording (the Recordings DB also holds coaching
   and debugging sessions) — **stop** and tell the user to run
-  [clean-transcript](../clean-transcript/SKILL.md) first. Do not guess speakers from unlabelled text.
-- **A file path** → `Read` it. A file is taken as authoritative input.
+  [clean-transcript](../clean-transcript/SKILL.md) on its raw transcript file
+  first. Do not guess speakers from unlabelled text.
+- **A file path** → `Read` it. A lesson transcript gets the check above and the
+  *Clean transcript* rules in step 2. Any other file is taken as authoritative input.
 
 ### 2. First-pass extraction (Sonnet sub-agent)
 
@@ -77,7 +80,7 @@ Dispatch a `Task` sub-agent with `model: sonnet`, passing the fetched source
 text, that tag menu, the extraction rules below, and two sections copied
 verbatim from where they are owned: **Rules for Arabic content** in
 [DESIGN.md](../../../DESIGN.md#rules-for-arabic-content), and **4. Priority**
-in the [chunk-review rubric](../../agents/chunk-review.md#4-priority).
+in the [chunk rubric](../../../rubrics/chunks.md#4-priority).
 Copy them rather than paraphrase, so the sub-agent and the reviewer apply the
 same words. Ask it to **write
 `scratch/vocab_pairs.csv`** (columns
@@ -89,26 +92,26 @@ The sub-agent's brief:
 
 **What counts as a high-authority chunk**
 
-- *Cleaned recording:* the **teacher's** (`المعلِّمة`) correct Arabic, and
-  any of David's lines the teacher **explicitly corrected or confirmed** in
-  context. Skip David's error-attempts, filler, Fusha scaffolding he used to
-  reach for a word, bare single words, and trip-logistics chatter.
+- *Clean transcript:* the **teacher's** (`المعلِّمة`) lines. David's lines are
+  rewritten, so take one only where the transcript shows her giving or accepting
+  it. Skip anything the notes at its foot list as composed or changed, bare
+  single words and trip-logistics chatter.
 - *Scratchpad:* its entries are authentic by its own capture rules — take
   the `English⇥Arabic` tab-table pairs and the bullet chunk-lists; ignore
   the italic grammar-frame annotations `*(...)*` and correction notes.
-- *File:* the useful phrases/sentences a learner would memorise.
+- *Any other file:* the useful phrases and sentences a learner would memorise.
 
 **Validity gate.** Keep a candidate only if it is teacher-origin/corrected
-(or a scratchpad/file entry) **and** it passes the sub-agent's own
-linguistic check — well-formed, correct meaning, sensible tashkeel. Drop
-anything doubtful rather than pass it through.
+(or an entry from the Scratchpad or another file) **and** it passes the
+sub-agent's own linguistic check — well-formed, correct meaning, sensible
+tashkeel. Drop anything doubtful rather than pass it through.
 
 **Fields, per candidate**
 
 | Field | How to decide |
 |-------|---------------|
-| `arabic` | The Arabic text, cleaned of stray formatting; keep the transcript's tashkeel. **One surface form only** — never slash-alternates like عايز/عايزة (lint rejects them); emit each variant as its own row if both matter |
-| `english` | Reuse the transcript's italic gloss if present, else translate |
+| `arabic` | The Arabic text, clean of stray formatting; keep the transcript's tashkeel. **One surface form only** — never slash-alternates like عايز/عايزة (lint rejects them); emit each variant as its own row if both matter |
+| `english` | Reuse the transcript's English if present, else translate |
 | `register` | **Per phrase:** `egyptian` for Egyptian colloquial, `msa` for Fusha, `iraqi` for Iraqi — one lesson mixes registers, so decide line by line |
 | `topic` | What it is about. Must be a topic `kallim tags` lists — an unregistered one is rejected. If the source is a genuinely new dossier, say so in the summary rather than coining a slug |
 | `priority` | Per the rubric's Priority section passed in: `high` only for frames and discourse operators (see below); everything else `normal` (may be omitted — it defaults) | |
@@ -210,7 +213,7 @@ rows directly, and `git checkout chunks.csv` throws the batch away.
 ## Error handling
 
 - **Notion fetch fails / page not found** → tell the user and stop.
-- **Recording isn't a cleaned transcript** → fail-fast per step 1; point the
+- **Recording isn't a clean transcript** → fail-fast per step 1; point the
   user at [clean-transcript](../clean-transcript/SKILL.md).
 - **Input file doesn't exist** → tell the user and stop.
 - **`chunks.csv` doesn't exist** → harvest stops and names it (nothing to

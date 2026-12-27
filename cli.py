@@ -6,11 +6,13 @@ via ``set_defaults(func=...)``; ``main`` parses and calls ``args.func(args)``.
 """
 
 import argparse
+from collections.abc import Callable
 
 from scripts import (
     generate,
     generate_anki,
     harvest,
+    lesson,
     lint,
     prune,
     script,
@@ -19,6 +21,7 @@ from scripts import (
     transcribe,
 )
 from scripts.config import CHUNKS_CSV, anki_collection
+from scripts.drive import make_drive_storage
 
 __all__ = ["main"]
 
@@ -168,7 +171,7 @@ def main() -> None:
     trn.add_argument(
         "--output",
         "-o",
-        help="Transcript path (default: transcripts/<recording>-raw.md)",
+        help="Transcript path (default: transcripts/<recording>-raw.txt)",
     )
     trn.add_argument(
         "--force",
@@ -176,6 +179,11 @@ def main() -> None:
         help="Transcribe again, and pay again, even when the transcript exists",
     )
     trn.set_defaults(func=transcribe.run)
+
+    les = sub.add_parser(
+        "lesson", help="Process a lesson in the shared drive (cloud only)"
+    )
+    _add_lesson_commands(les)
 
     voices = sub.add_parser("voices", help="List available ElevenLabs voices")
     voices.set_defaults(func=generate.list_installed_voices)
@@ -210,6 +218,32 @@ def main() -> None:
     output = args.func(args)
     if output is not None:
         print(output)
+
+
+def _add_lesson_commands(parser: argparse.ArgumentParser) -> None:
+    les_sub = parser.add_subparsers(dest="lesson_command", required=True)
+    prep = les_sub.add_parser(
+        "prepare",
+        help="Get the oldest waiting lesson's MP3 and raw transcript",
+        description="Can take 30 minutes. Run it in the background: a run that is "
+        "killed leaves no note, and may be paid for again.",
+    )
+    prep.set_defaults(func=_with_drive(lesson.run_prepare))
+    fin = les_sub.add_parser("finish", help="Save a lesson's clean transcript")
+    fin.add_argument("lesson", help="The lesson's id, from `prepare`")
+    fin.add_argument("transcript", help="The clean transcript")
+    fin.set_defaults(func=_with_drive(lesson.run_finish))
+    stop = les_sub.add_parser("stop", help="Set aside a lesson that can't be cleaned")
+    stop.add_argument("lesson", help="The lesson's id, from `prepare`")
+    stop.add_argument("note", help="A text file saying why")
+    stop.set_defaults(func=_with_drive(lesson.run_stop))
+
+
+def _with_drive(
+    run: Callable[[lesson.LessonStorage, argparse.Namespace], str],
+) -> Callable[[argparse.Namespace], str]:
+    """Run a lesson command on Google Drive, the only place Drive is chosen."""
+    return lambda args: run(make_drive_storage(), args)
 
 
 if __name__ == "__main__":

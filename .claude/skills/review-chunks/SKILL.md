@@ -62,10 +62,9 @@ worse in a way that is hard to see.
 ### 2. Dispatch the review agent
 
 One `Task` call, `subagent_type: chunk-review`. Hand it the slice path and the
-`kallim tags` output. The rubric — leverage class, drill load, topic, priority, gloss, authenticity and register
-fidelity — lives in the agent definition
-(`.claude/agents/chunk-review.md`), which is the single source of truth for the
-durable chunk rules. Do not restate it here; a second copy will drift.
+`kallim tags` output. The rules
+it applies are in [rubrics/chunks.md](../../../rubrics/chunks.md), the only copy.
+Do not restate them here; a second copy will drift.
 
 ### 3. The proposals
 
@@ -102,8 +101,8 @@ which is what dedups it against the bank and gives it an id.
 
 ## Calibration
 
-Run it first on `--topic history`, the rows a keyword pass assigned. Their
-right answer is already roughly known: the Ottoman, Abbasid, Umayyad and Arab
+Run it first on `--topic history`, where the right answer is already roughly
+known: the Ottoman, Abbasid, Umayyad and Arab
 Revolt cluster is solidly history; the family-migration rows and *"We don't have
 palm trees in Britain"* are not.
 
