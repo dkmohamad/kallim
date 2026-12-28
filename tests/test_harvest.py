@@ -1,8 +1,6 @@
-"""Tests for the deterministic harvest tail (dedup, id, append, lint gate).
+"""Tests for checking vocab candidates and adding them to the chunk banks.
 
-`harvest` writes straight into the bank, with no staging CSV between the two —
-git is the review surface. That makes the dedup and validation here the only
-things standing between a candidates file and the bank, so they are what these
+Dedup and validation are what the command itself guarantees, so they are what these
 tests pin down.
 """
 
@@ -13,12 +11,12 @@ import pytest
 
 from kallim.harvest import BANKS, harvest, load_candidates
 from kallim.harvest import run as harvest_run
-from kallim.model import Chunk, Priority, Register, VocabEntry
+from kallim.model import Chunk, Priority, Register
 from kallim.utils import read_csv_rows, write_csv_rows
 
 # The candidate shape without a priority column, taken from the source of truth
 # so a schema change flows into these tests instead of passing stale.
-_CANDIDATE_HEADER = VocabEntry.FIELDS[:-1]
+_CANDIDATE_HEADER = Chunk.CANDIDATE_FIELDS[:-1]
 
 
 def _bank(tmp_path: Path, *rows: list[str]) -> Path:
@@ -28,11 +26,7 @@ def _bank(tmp_path: Path, *rows: list[str]) -> Path:
 
 
 def _banks(msa: Path, egyptian: Path | None = None) -> dict[Register, Path]:
-    """Route every register into the test's own files.
-
-    Passed explicitly on every call: the default map points at the real banks,
-    and a test that forgot it once appended nine rows to them.
-    """
+    """Route every register to the test's own files: ``BANKS`` has the real ones."""
     egyptian = egyptian if egyptian is not None else msa.parent / "egyptian.csv"
     if not egyptian.exists():
         write_csv_rows(egyptian, Chunk.FIELDS, [])
@@ -45,7 +39,7 @@ def _banks(msa: Path, egyptian: Path | None = None) -> dict[Register, Path]:
 
 
 def _candidates(tmp_path: Path, header: tuple[str, ...], rows: list[list[str]]) -> Path:
-    path = tmp_path / "vocab_pairs.csv"
+    path = tmp_path / "candidates.csv"
     write_csv_rows(path, header, rows)
     return path
 
@@ -70,25 +64,88 @@ def test_harvest_dedups_within_the_batch_and_against_the_bank(tmp_path: Path) ->
 
     result = harvest(candidates, _banks(bank))
 
-    assert (len(result.added), result.duplicates, result.considered) == (1, 2, 3)
-    assert bank.read_text(encoding="utf-8").count("\n") == 3  # header + 2 rows
+    assert [chunk.arabic.text for chunk in result.new] == ["أُرِيدُ مِنْشَفَة"]
+    (repeat, held) = result.duplicates
+    assert repeat.arabic == "اريد منشفة" and "this file" in repeat.match
+    assert held.arabic == "سلام عليكم"
+    assert "id0" in held.match and "chunks.csv" in held.match
 
 
-def test_harvest_appends_to_the_bank_itself(tmp_path: Path) -> None:
-    """The rows land in the bank, not in a staging file beside it.
-
-    This is the whole shape of the command: there is no second copy to review,
-    because the working tree is the review surface.
-    """
+def test_harvest_should_change_no_bank_until_told_to_add(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Candidates are reviewed before they reach a bank, so reporting is the default."""
     bank = _bank(tmp_path, ["id0", "سلام عليكم", "hello", "msa", "greetings", "normal"])
+    monkeypatch.setattr("kallim.harvest.BANKS", _banks(bank))
+    before = bank.read_text(encoding="utf-8")
     candidates = _candidates(
         tmp_path, _CANDIDATE_HEADER, [["شكرا", "thanks", "msa", "greetings"]]
     )
 
-    harvest(candidates, _banks(bank))
+    report = harvest_run(Namespace(candidates=str(candidates), add=False))
 
-    assert "شكرا" in bank.read_text(encoding="utf-8")
-    assert not list(tmp_path.glob("*review*"))
+    assert "شكرا" in report and "--add" in report
+    assert bank.read_text(encoding="utf-8") == before
+
+
+def test_harvest_should_add_nothing_while_any_bank_is_broken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fault that was there already must not cost the reviewed rows, so none go in."""
+    msa, egyptian = _bank(tmp_path), tmp_path / "egyptian.csv"
+    held = ["id0", "عايز", "I want", "egyptian", "greetings", "normal"]
+    write_csv_rows(egyptian, Chunk.FIELDS, [held, held])
+    monkeypatch.setattr("kallim.harvest.BANKS", _banks(msa, egyptian))
+    before = msa.read_text(encoding="utf-8")
+    candidates = _candidates(
+        tmp_path, _CANDIDATE_HEADER, [["شكرا", "thanks", "msa", "greetings"]]
+    )
+
+    with pytest.raises(SystemExit, match=r"(?s)Nothing added.*egyptian\.csv"):
+        harvest_run(Namespace(candidates=str(candidates), add=True))
+
+    assert msa.read_text(encoding="utf-8") == before
+
+
+def test_harvest_should_not_run_a_new_row_into_an_unended_last_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An editor can leave the last line unended, and lint can't see that."""
+    msa = _bank(tmp_path, ["id0", "سلام", "hello", "msa", "greetings", "normal"])
+    msa.write_text(msa.read_text(encoding="utf-8").rstrip(), encoding="utf-8")
+    monkeypatch.setattr("kallim.harvest.BANKS", _banks(msa))
+    candidates = _candidates(
+        tmp_path, _CANDIDATE_HEADER, [["شكرا", "thanks", "msa", "greetings"]]
+    )
+
+    harvest_run(Namespace(candidates=str(candidates), add=True))
+
+    assert [c.arabic.text for c in read_csv_rows(msa, Chunk.from_row)] == [
+        "سلام",
+        "شكرا",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("arabic", "english", "message"),
+    [
+        ("شكرا", "", "candidates.csv line 3: no English.*شكرا"),
+        ("شكرا", " ", "no English"),
+        ("", "hi", "no Arabic"),
+    ],
+)
+def test_harvest_should_refuse_a_candidate_with_a_blank_side(
+    tmp_path: Path, arabic: str, english: str, message: str
+) -> None:
+    """It would become a card with an empty side, and the row has to be findable."""
+    candidates = _candidates(
+        tmp_path,
+        _CANDIDATE_HEADER,
+        [["نعم", "yes", "msa", "greetings"], [arabic, english, "msa", "greetings"]],
+    )
+
+    with pytest.raises(ValueError, match=message):
+        harvest(candidates, _banks(_bank(tmp_path)))
 
 
 def test_harvest_carries_candidate_priority_through(tmp_path: Path) -> None:
@@ -101,7 +158,7 @@ def test_harvest_carries_candidate_priority_through(tmp_path: Path) -> None:
     bank = _bank(tmp_path)
     candidates = _candidates(
         tmp_path,
-        VocabEntry.FIELDS,
+        Chunk.CANDIDATE_FIELDS,
         [
             ["تَعَوَّدْتُ عَلَى...", "I became accustomed to...", "msa", "language", "high"],
             ["سلام عليكم", "hello", "msa", "greetings"],
@@ -109,9 +166,9 @@ def test_harvest_carries_candidate_priority_through(tmp_path: Path) -> None:
         ],
     )
 
-    added = harvest(candidates, _banks(bank)).added
+    new = harvest(candidates, _banks(bank)).new
 
-    assert [c.priority for c in added] == [
+    assert [c.priority for c in new] == [
         Priority.HIGH,
         Priority.NORMAL,
         Priority.NORMAL,
@@ -132,9 +189,11 @@ def test_harvest_is_idempotent(tmp_path: Path) -> None:
     )
 
     first = harvest(candidates, _banks(bank))
+    first.add()
     second = harvest(candidates, _banks(bank))
+    second.add()
 
-    assert (len(first.added), len(second.added)) == (1, 0)
+    assert (len(first.new), len(second.new)) == (1, 0)
     assert bank.read_text(encoding="utf-8").count("شكرا جزيلا") == 1
 
 
@@ -187,25 +246,6 @@ def test_load_candidates_explains_a_bare_word_list(tmp_path: Path) -> None:
         load_candidates(path)
 
 
-def test_render_points_at_the_diff_rather_than_declaring_success(
-    tmp_path: Path,
-) -> None:
-    """The summary ends at `git diff`, because the rows are not yet judged.
-
-    Whether a harvested row is *right* is a judgement the command cannot make,
-    so it reports what it did and hands over rather than saying "done".
-    """
-    bank = _bank(tmp_path)
-    candidates = _candidates(
-        tmp_path, _CANDIDATE_HEADER, [["شكرا", "thanks", "msa", "greetings"]]
-    )
-
-    report = harvest(candidates, _banks(bank)).render("OK: 1 chunks, no problems.")
-
-    assert "git diff" in report
-    assert "Uncommitted" in report
-
-
 def test_a_candidate_is_routed_to_the_bank_for_its_register(tmp_path: Path) -> None:
     """Egyptian lands in the Egyptian bank, MSA in chunks.csv.
 
@@ -225,6 +265,7 @@ def test_a_candidate_is_routed_to_the_bank_for_its_register(tmp_path: Path) -> N
     )
 
     result = harvest(candidates, _banks(msa, egy))
+    result.add()
 
     assert {b.name: len(c) for b, c in result.by_bank.items()} == {
         "chunks.csv": 1,
@@ -259,7 +300,7 @@ def test_dedup_consults_every_bank_not_just_the_destination(tmp_path: Path) -> N
 
     result = harvest(candidates, _banks(msa, egy))
 
-    assert (len(result.added), result.duplicates) == (0, 1)
+    assert (len(result.new), len(result.duplicates)) == (0, 1)
 
 
 # --- the default routing map -------------------------------------------------
@@ -272,8 +313,7 @@ def test_dedup_consults_every_bank_not_just_the_destination(tmp_path: Path) -> N
 def test_the_default_bank_map_covers_every_register() -> None:
     """Every register has a bank, so no candidate can be unroutable.
 
-    A missing entry is a KeyError partway through a batch, after earlier rows
-    have already been appended — a half-written harvest rather than a refusal.
+    A missing entry is a bare KeyError, which names no row and no bank.
     """
     assert set(BANKS) == set(Register)
 
@@ -326,11 +366,10 @@ def test_run_harvests_end_to_end_against_substituted_banks(
             copy.write_bytes(real.read_bytes())
         banks[register] = copy
     monkeypatch.setattr("kallim.harvest.BANKS", banks)
-    monkeypatch.setattr("kallim.harvest.CHUNKS_CSV", banks[Register.MSA])
 
     candidates = _candidates(
         tmp_path,
-        VocabEntry.FIELDS,
+        Chunk.CANDIDATE_FIELDS,
         [
             ["هَذَا اِخْتِبَارٌ فَقَط", "This is only a test", "msa", "history", "high"],
             [
@@ -342,10 +381,9 @@ def test_run_harvests_end_to_end_against_substituted_banks(
             ],
         ],
     )
-    report = harvest_run(Namespace(candidates=str(candidates)))
+    report = harvest_run(Namespace(candidates=str(candidates), add=True))
 
     assert "chunks.csv (1)" in report and "egyptian.csv (1)" in report
-    assert "no problems" in report
-    assert "git diff" in report
+    assert "git diff chunks.csv egyptian.csv" in report
     assert "عايز حاجة تانية" in banks[Register.EGYPTIAN].read_text(encoding="utf-8")
     assert "عايز حاجة تانية" not in banks[Register.MSA].read_text(encoding="utf-8")

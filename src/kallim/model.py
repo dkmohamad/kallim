@@ -4,8 +4,7 @@ Pure data types with no audio/pipeline dependencies (no pydub, no ElevenLabs).
 A Chunk pairs an English and an Arabic Utterance; an Utterance is text + the
 voice it's said in, and owns its content-addressed audio *identity* (``key``).
 Synthesis itself is done by the ``Synthesiser`` port (a callable), passed in by
-the caller; the resulting bytes live in the audio cache. A ``VocabEntry`` is a
-candidate row on its way to becoming a ``Chunk`` (see ``harvest``).
+the caller; the resulting bytes live in the audio cache.
 """
 
 from __future__ import annotations
@@ -30,7 +29,6 @@ __all__ = [
     "Synthesiser",
     "TOPICS",
     "Utterance",
-    "VocabEntry",
     "audio_key",
     "spoken_text",
 ]
@@ -306,6 +304,9 @@ class Chunk:
         "priority",
     )
 
+    # What a chunk has before it is in a bank.
+    CANDIDATE_FIELDS: ClassVar[tuple[str, ...]] = FIELDS[1:]
+
     def __str__(self) -> str:
         return f"{self.id}: {self.english} / {self.arabic}"
 
@@ -327,6 +328,10 @@ class Chunk:
 
     def __post_init__(self) -> None:
         _validate_topic(self.topic)
+        if not self.english.text.strip():
+            raise ValueError(f"no English for {self.arabic.text!r}")
+        if not self.arabic.text.strip():
+            raise ValueError(f"no Arabic for {self.english.text!r}")
         # One surface form per chunk: slash-alternates (عايز/عايزة) aren't a
         # drillable unit and read badly in TTS — store each variant as its own
         # chunk instead.
@@ -342,7 +347,7 @@ class Chunk:
 
         Raises:
             ValueError: If the row has the wrong field count, or its register,
-                tag, topic or priority is invalid.
+                topic or priority is invalid, or a side is blank.
         """
         try:
             cid, arabic, english, register, topic, priority = row
@@ -356,99 +361,24 @@ class Chunk:
             _parse_priority(priority),
         )
 
-
-@dataclass(frozen=True, slots=True)
-class VocabEntry:
-    """A candidate vocab row on its way to becoming a Chunk.
-
-    Produced by the ``extract-vocab`` skill's first-pass agent and consumed by
-    ``kallim harvest``, which dedups, assigns an id, and validates it into a
-    ``Chunk``. ``register`` is an enum member; ``topic`` is a registered slug,
-    validated here on construction just as it is on ``Chunk`` so a candidate
-    can't carry a shape a chunk would reject.
-    """
-
-    arabic: str
-    english: str
-    register: Register
-    topic: str
-    priority: Priority = Priority.NORMAL
-
-    def __post_init__(self) -> None:
-        _validate_topic(self.topic)
-
-    # The vocab_pairs.csv schema — the single source of truth for column order,
-    # shared by from_row (read) and to_row (write). ``priority`` is optional on
-    # read (an extraction agent may omit the column) but always written.
-    FIELDS: ClassVar[tuple[str, ...]] = (
-        "arabic",
-        "english",
-        "register",
-        "topic",
-        "priority",
-    )
-
-    def to_row(self) -> list[str]:
-        """Serialise to a vocab_pairs.csv row, in ``FIELDS`` order."""
-        return [
-            self.arabic,
-            self.english,
-            self.register,
-            self.topic,
-            self.priority,
-        ]
-
-    def to_chunk(self, chunk_id: str) -> Chunk:
-        """Build a validated Chunk from this entry.
-
-        Args:
-            chunk_id: The id to assign the new chunk.
-
-        Returns:
-            A Chunk carrying this entry's Arabic/English text and tag.
-
-        Raises:
-            ValueError: If the row is invalid.
-        """
-        return Chunk(
-            id=chunk_id,
-            english=Utterance(self.english, Register.ENGLISH),
-            arabic=Utterance(self.arabic, self.register),
-            topic=self.topic,
-            priority=self.priority,
-        )
-
     @classmethod
-    def from_row(cls, row: list[str]) -> VocabEntry:
-        """Build a VocabEntry from a vocab_pairs.csv row (arabic, english, …).
+    def from_candidate(cls, row: list[str], chunk_id: str) -> Chunk:
+        """Build a Chunk from a candidates CSV row, in ``CANDIDATE_FIELDS`` order.
 
-        Mirrors ``Chunk.from_row``: a positional row in ``FIELDS`` order, except
-        that ``priority`` may be omitted or blank (defaults to normal) so
-        extraction agents that don't classify priority still produce valid
-        candidates.
+        ``priority`` may be blank or left out, and is then normal.
 
         Raises:
-            ValueError: If the row has the wrong field count, or its register,
-                tag or priority is invalid.
+            ValueError: As ``from_row``.
         """
-        if len(row) == 4:
-            arabic, english, register, topic = row
-            priority = Priority.NORMAL
-        elif len(row) == 5:
-            arabic, english, register, topic, raw_priority = row
-            # A blank cell means "unclassified", same as an omitted column.
-            priority = (
-                _parse_priority(raw_priority) if raw_priority else Priority.NORMAL
-            )
-        else:
-            raise ValueError(f"expected 4 or 5 fields, got {len(row)}: {row!r}")
-        return cls(arabic, english, _parse_register(register), topic, priority)
+        *given, priority = row if len(row) == 5 else [*row, ""]
+        if len(given) != 4:
+            wanted = ", ".join(cls.CANDIDATE_FIELDS)
+            raise ValueError(f"expected {wanted} (priority may be left out): {row!r}")
+        return cls.from_row([chunk_id, *given, priority or Priority.NORMAL])
 
 
 def _validate_topic(topic: str) -> None:
     """Check a topic is a registered slug.
-
-    Shared by ``Chunk`` and ``VocabEntry`` so one policy governs both.
 
     Raises:
         ValueError: If the topic isn't a slug, or isn't registered in TOPICS.
@@ -467,9 +397,6 @@ def _validate_topic(topic: str) -> None:
 def _parse_priority(priority: str) -> Priority:
     """Parse a raw priority value into its enum member.
 
-    Shared by ``Chunk.from_row`` and ``VocabEntry.from_row`` so the CSV
-    priority-decode lives in one place.
-
     Raises:
         ValueError: If ``priority`` is outside the enum.
     """
@@ -481,9 +408,6 @@ def _parse_priority(priority: str) -> Priority:
 
 def _parse_register(register: str) -> Register:
     """Parse a raw register into its enum member.
-
-    Shared by ``Chunk.from_row`` and ``VocabEntry.from_row`` so the CSV
-    enum-decode lives in one place.
 
     Raises:
         ValueError: If ``register`` is outside the enum.

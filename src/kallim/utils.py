@@ -67,12 +67,18 @@ def read_csv_rows[Row](path: Path, factory: Callable[[list[str]], Row]) -> list[
 
     Raises:
         FileNotFoundError: If ``path`` doesn't exist.
-        ValueError: Propagated from ``factory`` on a malformed/off-taxonomy row.
+        ValueError: If ``factory`` refuses a row, naming the file and line.
     """
     with path.open(newline="", encoding="utf-8") as f:
         reader = csv.reader(f)
         next(reader, None)  # skip header (tolerant of an empty file)
-        return [factory(row) for row in reader]
+        rows: list[Row] = []
+        for row in reader:
+            try:
+                rows.append(factory(row))
+            except ValueError as error:
+                raise ValueError(f"{path} line {reader.line_num}: {error}") from None
+        return rows
 
 
 def write_csv_rows(
@@ -96,13 +102,17 @@ def append_csv_rows(path: Path, rows: Iterable[Sequence[str]]) -> None:
 
     Uses the same bare ``csv.writer`` defaults as ``write_csv_rows`` (CRLF line
     terminator, minimal quoting), so the overwrite and append directions of a
-    file's write policy can't drift apart.
+    file's write policy can't drift apart. A last line with no line ending, as an
+    editor may leave it, is ended first, or the first new row would run into it.
 
     Args:
-        path: The CSV to append to (opened in append mode; no header written).
+        path: The CSV to append to (no header written).
         rows: The data rows, each already serialised (e.g. via ``to_row``).
     """
+    unended = not path.read_bytes().endswith(b"\n")
     with path.open("a", newline="", encoding="utf-8") as f:
+        if unended:
+            f.write("\r\n")
         csv.writer(f).writerows(rows)
 
 

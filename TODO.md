@@ -38,17 +38,6 @@ removes are all in README under *Output* and *Anki workflow*.
   private. Meet makes the folder a few minutes before the recording arrives, so it must
   not be moved too early.
 
-- **Move the remaining skills off Notion.** Lessons are kept in lesson storage
-  (`LessonStorage` in [src/kallim/lesson.py](src/kallim/lesson.py)), and Notion is only for freeform
-  notes. Two skills still depend on it, and the README describes them as they
-  are, so each change updates both:
-  - `distil-lesson` still finds past lessons in the Recordings database. A file
-    path already works.
-  - `extract-vocab` finds lessons in the Recordings database, and reads the
-    Scratchpad and its gap queue. A file path already works for a lesson.
-
-  The Notion ids in `CLAUDE.local.md` go when the last of them does.
-
 - **Gates that refuse a bad commit, as the shared policy promises.** The
   README now points contributors at `@casomoltd/tooling`'s public
   `docs/commit.md`, which says a commit that fails lint, breaks a test or

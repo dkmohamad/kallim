@@ -1,4 +1,4 @@
-"""Tests for the Chunks collection's identity lookups (dedup + audio keys)."""
+"""Tests for the Chunks collection and the checks a Chunk makes."""
 
 from pathlib import Path
 
@@ -16,19 +16,6 @@ _ROWS = [
 
 def _chunks() -> Chunks:
     return Chunks(Chunk.from_row(row) for row in _ROWS)
-
-
-def test_arabic_keys_fold_vocalized_and_bare_to_one_identity() -> None:
-    """Diacritics variants of one phrase collapse to a single dedup key.
-
-    The ingest dedup compares candidates against this set, and chunks.csv mixes
-    vocalized and bare Arabic, so both spellings of "I want a towel" must fold to
-    one identity — otherwise a bare re-entry of a vocalized phrase looks new.
-    Guards that arabic_keys runs through normalize_arabic, not raw text.
-    """
-    chunks = _chunks()
-    assert len(chunks) == 2
-    assert len(chunks.arabic_keys()) == 1
 
 
 def test_audio_keys_are_content_keys_deduped_across_chunks() -> None:

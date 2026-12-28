@@ -37,7 +37,8 @@ def lint_chunks(path: Path) -> tuple[str, int]:
 
     with path.open(newline="", encoding="utf-8") as f:
         reader = csv.reader(f)
-        next(reader)  # skip header
+        if next(reader, None) is None:
+            errors.append("  the file is empty, without even a header row")
         for lineno, row in enumerate(reader, start=2):
             total += 1
             try:

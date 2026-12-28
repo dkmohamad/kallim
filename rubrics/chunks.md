@@ -2,11 +2,10 @@
 
 The rules a chunk is written to and reviewed against. `kallim lint` checks the
 mechanics (the register, a registered topic, no slash-alternates); these need
-judgement. [`chunk-review`](../.claude/agents/chunk-review.md) applies them to a
-slice of the bank. [`extract-vocab`](../.claude/skills/extract-vocab/SKILL.md)
-applies §4 to new candidates, then has them reviewed, and
-[`distil-lesson`](../.claude/skills/distil-lesson/SKILL.md) does the same with the
-chunks it harvests.
+judgement. [`extract`](../.claude/skills/extract/SKILL.md) writes candidates to them, and
+[`chunk-reviewer`](../.claude/agents/chunk-reviewer.md) checks candidates, or rows
+already in the bank, against them. For a candidate, "the bank" below includes the other
+candidates it came with, and "retire" means leave it out.
 
 ## The purpose the bank serves
 
@@ -15,7 +14,7 @@ topic. His current domain is Arab and Islamic history. Secondary objective is
 comprehension of Al Jazeera–register written and broadcast Arabic.
 
 A chunk is a **phrase with its grammatical environment attached** — a
-collocation, correctly inflected — or a single word lifted in dictionary form,
+collocation, correctly inflected — or a single word in dictionary form,
 never a specimen sentence. It is something he would actually say. And every card must be **learnable in a few reps**: see
 *Drill load*, which decides how big a card may be.
 
@@ -31,7 +30,7 @@ Classify every row into exactly one class. This is the spine of the review.
 | **T** | Topic-bound but transferable | Bound to a topic, but a frame lifts cleanly out of it |
 | **B** | Topic-bound content sentence | Usable only when discussing that exact subject |
 | **S** | Fixed social or transactional formula | Greetings, thanks, service scripts |
-| **W** | Bare lexical item or fragment | A word card is legitimate only when lifted from a sentence in the bank (see *Drill load*); otherwise not a chunk |
+| **W** | Bare lexical item or fragment | A word card is legitimate only when lifted from a sentence in the bank (see *Drill load*), or captured by Dave himself; otherwise not a chunk |
 
 **The standing bias to correct for:** the bank runs heavy on topic-bound content
 sentences and thin on the connective layer — discourse operators, stance markers,
@@ -46,8 +45,8 @@ So:
   the frame out as a new chunk. This is the single highest-value
   thing you do: extraction selects for things that look like sentences, and the
   highest-leverage material in any language does not look like a sentence.
-- **Flag `W` rows** that are not lifted content words — a fragment, a particle,
-  a word with no sentence in the bank behind it.
+- **Flag `W` rows** that are neither lifted content words nor captured by Dave: a
+  fragment, a particle, any other word with no sentence in the bank behind it.
 - **Do not flag `B` rows merely for being `B`.** Dossier material is legitimately
   topic-bound — that is what a dossier is. Flag a `B` row only if it is also
   wrong on some other axis.
@@ -61,7 +60,7 @@ Every card is exactly one of:
 | Kind | Shape | Priority |
 |---|---|---|
 | **Frame** | A reusable construction with `…` slots, one surface form: `كَانَتْ سَبَبًا فِي …` | `high` if it passes §4's test, else `normal` |
-| **Word** | A content word lifted from a sentence in the bank, in dictionary form (singular, masculine, no case ending, no suffix) with full tashkeel: `تَرَاجُع`, `إِمْبَرَاطُورِيَّة`. A fixed noun phrase such as `المَدِينَة القَدِيمَة` counts as a word | `normal` |
+| **Word** | A content word lifted from a sentence in the bank, or captured by Dave himself, in dictionary form (singular, masculine, no case ending, no suffix) with full tashkeel: `تَرَاجُع`, `إِمْبَرَاطُورِيَّة`. A fixed noun phrase such as `المَدِينَة القَدِيمَة` counts as a word | `normal` |
 | **Short sentence** | One idea, one frame, about six words or fewer, sayable as it stands: `كُنَّا نُشَاهِدُ الأَخْبَارَ عَلَى التِّلْفَازِ.` | as usual |
 
 **Decompose** any card that carries two frames, a list, or a definition with
@@ -88,9 +87,9 @@ frame for a region containing places, plus the word `مِنْطَقَة`.
   would say as it stands.
 - **Reuse before adding.** If the bank already holds the frame or word, name
   the existing row and emit nothing new for it.
-- **A word card is lifted, never synthesised.** It comes out of an attested
-  sentence, so the authentic-only rule (§6) holds. Reducing it to dictionary
-  form is the only change allowed. Gloss it with a part of speech
+- **A word card is lifted or captured, never synthesised.** It comes out of an
+  attested sentence or his own notes, so the authentic-only rule (§6) holds. Reducing it
+  to dictionary form is the only change allowed. Gloss it with a part of speech
   where English is ambiguous ("decline (n.)"). A proper noun is not a card
   unless the name itself is what gets forgotten.
 - **Retire only what is fully covered.** Propose `retire` only when every frame

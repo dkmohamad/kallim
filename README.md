@@ -14,9 +14,9 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Read and listen to a lesson as a clean conversation | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
 | Turn a raw transcript, captions or an article into clean Arabic | `/clean <file>` | Correct, fully vowelled Arabic in short lines, beside it |
 | Put English under Arabic | `/translate <file>` | The same file, with English under each line that had none |
-| Mine a lesson's corrections for vocab | `/distil-lesson <raw transcript>` | New rows in `chunks.csv`, uncommitted, for you to review |
+| Find vocab in a lesson, a voice note or any Arabic text | `/extract <text or lesson folder>` | Candidates with a reviewer's advice, for you to choose from. The ones you accept go in the chunk bank |
 | Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file with each speaker marked, and an MP3, both in `transcripts/` |
-| Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
+| Check chunks already in the bank | Ask Claude to run `chunk-reviewer` on a topic | Proposed changes, with reasons |
 | Drill cards | `uv run kallim anki` | An Anki deck (`.apkg`) to import |
 
 The files in a lesson's folder have plain names (`transcript.txt`,
@@ -112,7 +112,7 @@ uv run kallim push <folder>                   # its new files → the lesson's o
 uv run kallim push <folder> --status done     # the same, then set its status
 
 # The chunk bank
-uv run kallim harvest scratch/vocab_pairs.csv # dedup, id, validate, append, lint
+uv run kallim harvest <candidates>            # check them; --add puts them in the bank
 uv run kallim lint                            # or: uv run kallim lint egyptian.csv
 uv run kallim tags                            # the registered topics
 
@@ -124,7 +124,7 @@ uv run kallim voices                          # voice ids on your account
 `transcribe` writes to `transcripts/` by default, which is gitignored because
 lessons are private. It won't overwrite an existing transcript: use `--output`
 for another recording with the same name, or `--force` to pay again and replace
-it. `/clean` and `/distil-lesson` read that file.
+it. `/clean` and `/extract` read that file.
 
 `--force` (on `speak` and `anki`) re-synthesises everything and
 bills it all again. It's almost never what you want: see
@@ -197,8 +197,8 @@ two rows whose Arabic folds to the same identity once diacritics are stripped.
 That check lives in lint rather than in harvest because a row can reach the bank
 by several routes, and a check guarding only one of them guards nothing.
 
-It doesn't judge whether the topic is *right*; that's
-[`/review-chunks`](#claude-code-skills).
+It doesn't judge whether the topic is *right*; that's the
+[`chunk-reviewer`](.claude/agents/chunk-reviewer.md) agent.
 
 ### The two banks
 
@@ -219,21 +219,17 @@ cached apart in `audio-scripts/`, which prune never walks.
 Chunks come from **authentic** Arabic only: a teacher's own phrases or entries
 you captured yourself. Nothing is synthesised, and there's one way in:
 
-1. **Source:** a **clean** lesson transcript (a local file or a Notion
-   page), the Notion *Arabic — Scratchpad* page, or another text file.
-2. **Extract:** [`/extract-vocab <source>`](#claude-code-skills). A Sonnet sub-agent pulls the
-   teacher-said and teacher-corrected chunks, assigns each a register and topic,
-   and writes `scratch/vocab_pairs.csv`.
-3. **Harvest:** `uv run kallim harvest` dedups against `chunks.csv` (ignoring
-   diacritics), assigns ids, validates, appends the survivors and lints the
-   result. No API calls, no invented text.
-4. **Review:** the rows are in `chunks.csv` **uncommitted**, so `git diff` is the
-   review surface. `/review-chunks --new` puts the judgement agent over them;
-   `git checkout chunks.csv` throws a bad batch away.
-5. **Commit** when the diff reads right, then `anki` or `compose` as needed.
-
-[`/distil-lesson`](#claude-code-skills) feeds the same harvest from a recording's
-corrections.
+1. **Extract:** [`/extract <text>`](#claude-code-skills) finds what is worth learning,
+   from a lesson's transcripts, a voice note, the vocab Google Doc or any other text, and
+   writes it to a candidates file under `scratch/`.
+2. **Review:** the `chunk-reviewer` agent advises on each candidate, and you choose which
+   to keep. Nothing is in the bank yet.
+3. **Harvest:** `uv run kallim harvest <candidates> --add` checks that both banks lint,
+   then gives each candidate an id and appends it to its bank. Without `--add` it only
+   reports what it would add. It skips a phrase either bank already holds, ignoring
+   diacritics, and refuses a candidate with no English.
+4. **Commit** once `git diff` reads right (`git checkout chunks.csv egyptian.csv`
+   discards every uncommitted change to them), then `anki` or `compose` as needed.
 
 ## Anki workflow
 
@@ -288,11 +284,9 @@ The skills live in `.claude/skills/`. Which one to reach for is the table at
 
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
-| **distil-lesson** | `/distil-lesson <raw transcript>` | Harvests vocab candidates from the corrections in one lesson's **raw** transcript, where the learner's broken attempts still show. |
 | **clean** | `/clean <file>` | Turns a raw lesson or podcast transcript, captions or an article into correct, fully vowelled Arabic in lines short enough to say, and has a review agent check it. |
-| **translate** | `/translate <file>` | Puts natural English under each Arabic line that has none, and has the same agent check it. `extract-vocab` reads a lesson once it has been cleaned and translated. |
-| **extract-vocab** | `/extract-vocab <source>` | Mines authentic chunks from a clean transcript, the Scratchpad or a text file, then `kallim harvest` appends them to `chunks.csv`, uncommitted. |
-| **review-chunks** | `/review-chunks --topic history` | Audits a slice of a bank for what `kallim lint` can't judge: drifted topic, unearned priority, a gloss that doesn't match, frames trapped in sentences, cards too long to drill. Proposes with reasons; never edits a bank. |
+| **translate** | `/translate <file>` | Puts natural English under each Arabic line that has none, and has the same agent check it. |
+| **extract** | `/extract <text or lesson folder>` | Finds Arabic worth learning, including where a lesson's raw transcript shows you got stuck, has `chunk-reviewer` advise on it, and shows you the candidates. Adds the ones you accept to the bank, uncommitted. |
 
 The rules for a [clean transcript](rubrics/transcript.md) and a
 [good chunk](rubrics/chunks.md) are in `rubrics/`. The skills write to them, and

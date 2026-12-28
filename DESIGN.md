@@ -26,7 +26,7 @@ notes in Drive/Docs/GitHub, recordings. No single source of truth. This is a
 
 | Layer       | Role                                    | Where                              |
 |-------------|-----------------------------------------|------------------------------------|
-| **Capture** | Scrappy inbox. Frictionless dumping.     | Notion page, Doc, voice note, etc. |
+| **Capture** | Scrappy inbox. Frictionless dumping.     | Google Doc, voice note, etc.       |
 | **Store**   | Structured single source of truth.      | `chunks.csv` (version-controlled)  |
 | **Study**   | Downstream [render targets](#render-targets). Disposable. | Clean transcripts, spoken texts, Anki deck |
 
@@ -282,20 +282,23 @@ connective material, not just restitching them.
 ```mermaid
 flowchart TB
   src["Recordings, notes, reading material"]
-  src --> bank["chunks.csv"]
   src -->|clean, translate| clean["Clean transcript"]
-  src --> bank2["Vocab from corrections (distil-lesson)"]
+  src -->|extract| cands["Candidates"]
+  cands -->|"your review, harvest"| bank["chunks.csv"]
   src --> text["Any text"]
   bank -->|compose| text
   bank --> anki["Anki cards"]
   text -->|speak| mp3["Spoken text"]
   clean --> text
-  bank2 --> bank
+  clean -->|extract| cands
 ```
 
-A lesson's clean transcript and the chunks from its repair points are each made
-from the raw transcript. Deriving the chunks from the clean one instead would lose
-every correction the cleaning smoothed away, which is the material worth keeping.
+A lesson's chunks come from both its transcripts. The raw one shows where the learner got
+stuck, which cleaning smooths away. The clean one has the teacher's useful lines,
+correctly spelt.
+
+New chunks are reviewed as candidates, before they are in the bank. So a run with nobody
+there leaves its candidates for later, and the bank as it was.
 
 ### The daily lesson task
 
@@ -356,7 +359,7 @@ kallim/
 │       ├── extract_audio.py # recording -> small MP3
 │       ├── drive.py         # Google Drive as the place lessons are kept
 │       ├── lesson.py        # a lesson's parts, fetched from storage and pushed back
-│       ├── harvest.py       # vocab candidates -> appended, validated chunks
+│       ├── harvest.py       # vocab candidates -> checked, then added to a bank
 │       ├── lint.py          # bank validation
 │       ├── plan.py          # dry-run cost reporting
 │       ├── prune.py         # orphaned-audio deletion

@@ -1,6 +1,6 @@
 """Kallim — Arabic language-learning content pipeline.
 
-Re-exports the pure domain model — chunks, utterances, vocab entries, and the
+Re-exports the pure domain model — chunks, utterances and the
 register enum — as the package's public API. (``TOPICS`` is an open
 registry rather than a type, so it stays in ``model`` for the tags command.)
 The command modules (``speak``, ``harvest``, …) and the audio layer are
@@ -14,7 +14,6 @@ from .model import (
     Register,
     Synthesiser,
     Utterance,
-    VocabEntry,
 )
 
 __all__ = [
@@ -23,5 +22,4 @@ __all__ = [
     "Register",
     "Synthesiser",
     "Utterance",
-    "VocabEntry",
 ]

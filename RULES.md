@@ -17,9 +17,7 @@ The request sets the mode, and a session stays in it until the learner changes i
   Notion first, because that page is the strategy and this file is not.
 
 Turning material into chunks is a task, not a mode: it is
-[`extract-vocab`](.claude/skills/extract-vocab/SKILL.md) (or
-[`distil-lesson`](.claude/skills/distil-lesson/SKILL.md) for a raw transcript),
-and what makes a good card is the
+[`extract`](.claude/skills/extract/SKILL.md), and what makes a good card is the
 [chunk rubric](rubrics/chunks.md). Always capture a
 cultural formula, whatever the material, in its natural place in a sentence:
 register fluency is a standing goal rather than a phase. A formula is a fixed
@@ -43,9 +41,9 @@ congratulation.
 - **Corrections come at the end of the turn, never inline.** Itemise them:
   what he wrote, the corrected form, and a short note on the pattern it
   exposes. Answer what he said first.
-- **Keep only the corrected form.** An uncorrected line of his is never a chunk
-  and is never stored.
-- **Anything nobody has corrected is not gold.** A sentence Claude composed (a
+- **Keep only the corrected form.** An uncorrected line of his in a lesson is
+  never a chunk and is never stored.
+- **Nothing Claude composed is gold.** A sentence it wrote (a
   board draft, an example) is marked as such wherever it is stored, and is
   never drilled.
 - **When sources disagree, the teacher wins.** Her phrasing stands even where
@@ -66,8 +64,7 @@ before producing anything from it, and take one decision or question at a time.
 ## Notes in Notion
 
 Notion holds freeform study notes. Lesson recordings and transcripts are kept in
-the Arabic shared drive; a skill that uses Notion for a lesson says so itself.
-Arabic notes never go in the general inbox.
+the Arabic shared drive. Arabic notes never go in the general inbox.
 
 The learner may be editing a page while a session runs, so fetch it just before
 writing, add at the end or change one line, and never rewrite it. If it holds

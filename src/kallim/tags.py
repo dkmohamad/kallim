@@ -1,7 +1,7 @@
 """Kallim — Render the topic registry from the canonical source.
 
 ``TOPICS`` lives once, in ``kallim.model``. This command renders it so the
-extract-vocab skill can fetch topics and their descriptions at run time instead
+``extract`` skill can fetch topics and their descriptions at run time instead
 of carrying its own copy that could drift.
 """
 
@@ -30,5 +30,5 @@ def render_tags() -> str:
 
 
 def run(_args: argparse.Namespace) -> str:
-    """Render the topic registry for display / the extract-vocab skill."""
+    """Render the topic registry for display / the ``extract`` skill."""
     return render_tags()

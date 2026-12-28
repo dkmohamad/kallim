@@ -5,7 +5,7 @@ description: >-
   `clean`, against its source: anything invented, a topic lost, a turn that doesn't
   follow, a line too long to say, the wrong speaker, wrong tashkīl. After `translate`,
   its English against its Arabic. Returns a list of faults with fixes, or "Clean".
-  Read-only. Complements `chunk-review`, which judges vocab.
+  Read-only. Complements `chunk-reviewer`, which judges vocab.
 tools: Read, Grep
 ---
 

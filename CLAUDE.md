@@ -3,9 +3,8 @@
 How Claude behaves in an Arabic session (the modes, tashkīl, corrections,
 Notion notes) is [RULES.md](RULES.md), which the claude.ai project also syncs.
 
-The skills' Notion page and data-source ids live in an untracked
-`CLAUDE.local.md`, under "Notion ids": the Recordings data source, the Arabic
-hub and the Arabic Scratchpad. Create it on a new clone.
+`CLAUDE.local.md`, untracked because the repo is public, holds the id of the Arabic hub:
+the Notion page the study notes and strategy hang from. Create it on a new clone.
 
 ## Environment
 

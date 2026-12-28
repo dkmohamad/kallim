@@ -9,7 +9,6 @@ __all__ = [
     "EGYPTIAN_CSV",
     "OUTPUT_DIR",
     "PROJECT_ROOT",
-    "SCRATCH_DIR",
     "STT_LANGUAGE",
     "STT_MAX_SPEAKERS",
     "STT_MODEL_ID",
@@ -19,7 +18,6 @@ __all__ = [
     "TRANSCRIPTS_DIR",
     "TTS_MAX_CHARS",
     "TTS_MODEL_ID",
-    "VOCAB_PAIRS_CSV",
     "VOICE_IDS",
     "anki_collection",
 ]
@@ -59,7 +57,6 @@ STT_TIMEOUT_SECONDS = 1800
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 AUDIO_DIR = PROJECT_ROOT / "audio"
 OUTPUT_DIR = PROJECT_ROOT / "output"
-SCRATCH_DIR = PROJECT_ROOT / "scratch"  # gitignored; transient working files
 TRANSCRIPTS_DIR = PROJECT_ROOT / "transcripts"  # gitignored; private lessons
 CHUNKS_CSV = PROJECT_ROOT / "chunks.csv"
 
@@ -78,12 +75,6 @@ BANK_CSVS = (CHUNKS_CSV, EGYPTIAN_CSV)
 # produces, so they would be read as orphans and deleted on the next
 # ``prune --apply``. A separate directory is never walked by prune.
 TEXT_AUDIO_DIR = PROJECT_ROOT / "audio-scripts"
-
-# Where an extraction skill drops its candidates. `kallim harvest` reads this,
-# dedups, ids and validates, and appends straight into a bank — there is no
-# staging CSV between the two, because git already distinguishes the rows that
-# have changed from the rows that are committed.
-VOCAB_PAIRS_CSV = SCRATCH_DIR / "vocab_pairs.csv"
 
 
 def anki_collection() -> Path:

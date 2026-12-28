@@ -1,10 +1,9 @@
 """The chunks.csv loader and the Chunks collection — the chunk side of persistence.
 
-``Chunks`` is the domain collection of chunks: it loads chunks.csv
-(``Chunks.load``), narrows to a topic (``section``), groups into ``Section``s
-(``sections``), and owns the identity lookups harvest/prune dedup on
-(``arabic_keys``/``audio_keys``). No audio dependencies live here — the
-content-addressed audio cache is ``kallim.cache``.
+``Chunks`` is the domain collection of chunks: it loads chunks.csv (``Chunks.load``),
+narrows to a topic (``section``), groups into ``Section``s (``sections``), and lists the
+audio it needs (``audio_keys``). No audio dependencies live here: the content-addressed
+audio cache is ``kallim.cache``.
 """
 
 from __future__ import annotations
@@ -14,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .model import Chunk, Register
-from .utils import normalize_arabic, read_csv_rows
+from .utils import read_csv_rows
 
 __all__ = ["Chunks", "Section"]
 
@@ -36,10 +35,9 @@ class Section:
 class Chunks(Collection[Chunk]):
     """The collection of chunks, owning the chunk-set operations callers need.
 
-    Loads from CSV (``load``), narrows to one topic (``section``), groups
-    into ``Section``s (``sections``), and derives the identity sets
-    harvest and prune dedup on: ``arabic_keys`` (diacritics-insensitive dedup) and
-    ``audio_keys`` (every utterance's audio content key, for orphan detection).
+    Loads from CSV (``load``), narrows to one topic (``section``), groups into
+    ``Section``s (``sections``), and derives ``audio_keys`` (every utterance's audio
+    content key), which prune finds orphans with.
     """
 
     def __init__(self, chunks: Iterable[Chunk] = ()) -> None:
@@ -90,10 +88,6 @@ class Chunks(Collection[Chunk]):
             key = (chunk.topic, chunk.arabic.register)
             groups.setdefault(key, []).append(chunk)
         return [Section(topic, reg, cs) for (topic, reg), cs in groups.items()]
-
-    def arabic_keys(self) -> set[str]:
-        """Diacritics-insensitive Arabic identities, for dedup."""
-        return {normalize_arabic(c.arabic.text) for c in self._chunks}
 
     def audio_keys(self) -> set[str]:
         """Content keys of every utterance's audio, for orphan detection."""

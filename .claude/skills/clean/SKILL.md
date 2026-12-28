@@ -4,8 +4,7 @@ description: >-
   Turn Arabic that isn't ready to read or hear (a raw lesson transcript from
   `kallim transcribe`, a podcast transcript, captions, an article) into correct,
   fully vowelled Arabic in lines short enough to say. Adds no English: `translate`
-  does that. Not needed for text that is already correct. For vocab from a lesson's
-  corrections, use `distil-lesson`, which reads the raw transcript.
+  does that. Not needed for text that is already correct. For vocab, use `extract`.
 user-invocable: true
 argument-hint: "<path to the text>"
 allowed-tools:
@@ -21,7 +20,7 @@ Makes one text file into another: the same content, in Arabic that can be read a
 by `kallim speak` or translated by [translate](../translate/SKILL.md).
 
 The source is never edited. In a lesson, the learner's broken attempts are what
-`distil-lesson` looks for, and cleaning smooths them away.
+[extract](../extract/SKILL.md) looks for, and cleaning smooths them away.
 
 ## Steps
 

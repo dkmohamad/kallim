@@ -83,3 +83,14 @@ def test_an_invalid_row_does_not_suppress_later_duplicate_checks(
     assert problems == 2
     assert "not_a_real_topic" in report
     assert "duplicates line 3" in report
+
+
+def test_an_empty_file_is_a_problem(tmp_path: Path) -> None:
+    """A bank cut to nothing is reported, so a harvest doesn't add to it."""
+    path = tmp_path / "chunks.csv"
+    path.touch()
+
+    report, problems = lint_chunks(path)
+
+    assert problems == 1
+    assert "the file is empty" in report

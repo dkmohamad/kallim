@@ -66,13 +66,17 @@ def main() -> None:
 
     har = sub.add_parser(
         "harvest",
-        help="Dedup + id + validate vocab candidates into chunks.csv, then lint",
+        help="Check vocab candidates against the chunk banks, and add them with --add",
     )
     har.add_argument(
         "candidates",
-        nargs="?",
         help="Path to candidates CSV (arabic,english,register,topic and "
-        "optionally priority). Defaults to vocab_pairs.csv.",
+        "optionally priority)",
+    )
+    har.add_argument(
+        "--add",
+        action="store_true",
+        help="Add the new ones to the banks (default: only report)",
     )
     har.set_defaults(func=harvest.run)
 
