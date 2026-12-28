@@ -47,8 +47,7 @@ The source is one of these:
   step 5.
 - **A voice note.** Write it out with `uv run kallim transcribe`, which costs ElevenLabs
   credits, unless that has been done.
-- **David's vocab Google Doc.** Read it with the Drive tools for the account it is in,
-  leaving out what is under its "Done" heading.
+- **David's vocab Google Doc.** Read it with the Drive tools for the account it is in.
 - **Any other text.**
 
 The reviewer can only read files on this computer, so save a copy of anything you read
@@ -160,10 +159,14 @@ right, run it again: it skips anything already added.
 
 Otherwise report what was added. The rows are uncommitted, and stay so. Then finish:
 
-- **Mark David's own notes as dealt with**, so that what he turned down isn't offered
-  again. In the Google Doc, move the lines he has answered on, and those the library
-  already had, under its "Done" heading. An entry with no Arabic stays where it is in
-  the Doc. Move a voice note into the "Done" folder beside it. If you can't, ask David to.
+- **Clear David's own notes**, so that what he turned down isn't offered again. An entry is
+  settled once he has accepted it or turned it down, or if the library already had that
+  very word. One you left out is not settled, nor is a different word that only matched
+  without vowels. In the Google Doc, delete the settled entries and leave the rest. Put a
+  voice note in the bin (Drive's, or `gio trash` for a file here) once everything in it is
+  settled. Otherwise keep it, and ask David. If you can't do either, ask him to.
+- **Leave any other source where it is.** A lesson is kept. A podcast or an article goes
+  in the bin only when David says he has finished with it.
 - **Put the folder in the bin**: `gio trash scratch/extract-<name>`.
 
 ## Guardrails
