@@ -2,9 +2,9 @@
 
 A source is an approved reading-material transcript (written by the ``shadow``
 skill from a YouTube or podcast transcript or any text), one topic of a bank, or
-the bank chunks being learned in Anki (``scripts.anki_progress``). All come out
+the bank chunks being learned in Anki (``kallim.anki_progress``). All come out
 the same way: ``<name>.mp3``, English, pause, Arabic, pause, line by line, and
-``<name>.md``, the transcript in the one layout (``scripts.transcript``), ready
+``<name>.md``, the transcript in the one layout (``kallim.transcript``), ready
 to publish.
 
 Dry run by default, like ``script``: the cost is reported and nothing is spent

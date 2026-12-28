@@ -9,8 +9,8 @@ line with no notes keys exactly as it always did.
 
 import pytest
 
-from scripts.model import Register, Utterance, spoken_text
-from scripts.utils import content_hash
+from kallim.model import Register, Utterance, spoken_text
+from kallim.utils import content_hash
 
 
 @pytest.mark.parametrize(

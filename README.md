@@ -168,7 +168,7 @@ id,arabic,english,register,topic,priority
 ### Topic
 
 **`topic`** is what the chunk is *about*: one slug, lowercase with underscores,
-**registered** in `TOPICS` (`scripts/model.py`). Adding one costs a line there.
+**registered** in `TOPICS` (`src/kallim/model.py`). Adding one costs a line there.
 
 It's checked rather than free because an unregistered value is far more often a
 typo than a new dossier, and an unnoticed typo silently splits a section, drops

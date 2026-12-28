@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-kallim = "cli:main"
+kallim = "kallim.cli:main"
 
 [dependency-groups]
 dev = [
@@ -23,8 +23,8 @@ dev = [
 ]
 
 [tool.setuptools]
-py-modules = ["cli"]
-packages = ["scripts"]
+package-dir = { "" = "src" }
+packages = ["kallim"]
 
 [tool.ruff.lint]
 # PLC0415: keep imports at module top-level (no lazy in-function imports).
@@ -39,15 +39,15 @@ select = ["E501", "PLC0415", "T20"]
 # touch audio (lint, prune, --help) don't pay to load it on startup. audio.py
 # also lazy-imports elevenlabs; cache.py's AudioCache lazy-imports pydub to
 # decode cached clips.
-"scripts/audio.py" = ["PLC0415"]
-"scripts/cache.py" = ["PLC0415"]
+"src/kallim/audio.py" = ["PLC0415"]
+"src/kallim/cache.py" = ["PLC0415"]
 # script.py renders a clean transcript to audio, so it lazy-imports pydub for
 # the same reason: `kallim script` without --render is a pure parse-and-cost
 # pass and must not pay to load it.
-"scripts/script.py" = ["PLC0415"]
+"src/kallim/script.py" = ["PLC0415"]
 # cli.py is the single place user-facing output is printed; everything else
 # returns strings for it to print. This is the only sanctioned print() site.
-"cli.py" = ["T20"]
+"src/kallim/cli.py" = ["T20"]
 
 [build-system]
 requires = ["setuptools>=68.0"]

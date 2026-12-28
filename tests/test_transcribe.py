@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts import transcribe as transcribe_module
-from scripts.transcribe import run, transcribe, turns
+from kallim import transcribe as transcribe_module
+from kallim.transcribe import run, transcribe, turns
 
 
 @dataclass(frozen=True)
@@ -128,7 +128,7 @@ def test_transcribe_should_not_say_it_is_sending_without_a_key(
 
     monkeypatch.setattr(transcribe_module, "make_client", no_key)
 
-    with caplog.at_level(logging.INFO, "scripts"), pytest.raises(KeyError):
+    with caplog.at_level(logging.INFO, "kallim"), pytest.raises(KeyError):
         transcribe(tmp_path / "lesson.mp3", tmp_path / "lesson-raw.txt")
 
     assert "Sending" not in caplog.text

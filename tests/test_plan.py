@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from scripts.cache import AudioCache
-from scripts.chunks import Chunks
-from scripts.model import Chunk
-from scripts.plan import plan_synthesis
+from kallim.cache import AudioCache
+from kallim.chunks import Chunks
+from kallim.model import Chunk
+from kallim.plan import plan_synthesis
 
 # (id, arabic, english, register, topic, priority) — Chunk.FIELDS order.
 _ROWS = [

@@ -6,7 +6,7 @@
 caller to inject (e.g. into ``ensure_cached``). ``transcribe_recording`` goes
 the other way, from a recording to its words. ``stitch`` concatenates clips for
 the shadowing layout. (The audio cache and the mp3 codec live in
-``scripts.cache`` with the other persistence.)
+``kallim.cache`` with the other persistence.)
 
 This module imports pydub/elevenlabs *lazily* (inside the functions that use
 them) so commands that don't make audio — lint, prune, --help — don't pay to

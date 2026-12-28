@@ -8,7 +8,7 @@ the file.
 
 from pathlib import Path
 
-from scripts.lint import lint_chunks
+from kallim.lint import lint_chunks
 
 HEADER = "id,arabic,english,register,topic,priority\n"
 

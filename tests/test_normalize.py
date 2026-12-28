@@ -1,6 +1,6 @@
 """Tests for the diacritics-insensitive Arabic dedup key."""
 
-from scripts.utils import normalize_arabic
+from kallim.utils import normalize_arabic
 
 
 def test_normalize_arabic_should_match_vocalized_and_bare() -> None:

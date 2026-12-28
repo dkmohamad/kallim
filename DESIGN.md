@@ -54,7 +54,7 @@ Flat CSV (`chunks.csv`). One chunk per row. Columns:
 | `arabic`       | string   | The chunk, full tashkeel for MSA, natural form for dialect.   |
 | `english`      | string   | Gloss / translation.                                         |
 | `register`     | enum     | `msa` / `egyptian` / `iraqi`                                 |
-| `topic`        | string   | What the chunk is *about*: one registered slug. `TOPICS` ([scripts/model.py](scripts/model.py)) maps each to a description and is rendered by `kallim tags`; a value outside it is rejected on construction. Which topic is under current study is **not** a column — that is a syllabus question, answered by `--section`. |
+| `topic`        | string   | What the chunk is *about*: one registered slug. `TOPICS` ([src/kallim/model.py](src/kallim/model.py)) maps each to a description and is rendered by `kallim tags`; a value outside it is rejected on construction. Which topic is under current study is **not** a column — that is a syllabus question, answered by `--section`. |
 | `priority`     | enum     | `high` for a chunk that is structurally high-leverage for building an argument (a frame, connector or stance marker), otherwise `normal`. A fact about the chunk, never learning state. The [chunk rubric](rubrics/chunks.md#4-priority) defines it. |
 
 ### Example
@@ -159,7 +159,7 @@ codebase are `_normalize` (gain to −20 dBFS) and concatenation with
 
 Two things make a lesson conversation *feel* slower than the speech actually is:
 the 700 ms gap between sentences and the 1,600 ms gap at a section break
-([scripts/script.py](scripts/script.py)), and fully vocalised Arabic, which gives the model every
+([src/kallim/script.py](src/kallim/script.py)), and fully vocalised Arabic, which gives the model every
 short vowel to articulate and tends to draw out delivery relative to bare script.
 
 The SDK does expose `VoiceSettings.speed`, so this is a one-line change if it is
@@ -192,7 +192,7 @@ the same chunk to the same clips.
 ### What the voice says
 
 A line's text is what you read; the voice says its *spoken* form
-(`spoken_text` in [scripts/model.py](scripts/model.py)). A bracketed note is
+(`spoken_text` in [src/kallim/model.py](src/kallim/model.py)). A bracketed note is
 left unsaid when it is for the reader: a memory aid such as `(lit. every year
 may you be well)`, a note holding Arabic, or grammar labels such as `(n.)` or
 `(adj.)`. A note that changes which Arabic is right is said, because the prompt
@@ -211,7 +211,7 @@ nothing, and a line with no notes keys exactly as it would without this rule.
 ### Error handling
 
 - **No retry.** Any API failure other than a refusal stops the run
-  ([scripts/audio.py](scripts/audio.py)).
+  ([src/kallim/audio.py](src/kallim/audio.py)).
 - **Shadowing audio and Anki skip a content-policy refusal** and log the clip as
   blocked, so one refused line never sinks a whole section. Everything those runs
   log goes to `generate.log` in the run directory; check it after a render.
@@ -240,7 +240,7 @@ kallim.
   `--render`, like `script`. Output: `output/<run>/<slug>.mp3` and `<slug>.md`.
 - **The whole bank:** `kallim generate` renders every topic, one MP3 per topic
   and register, named `<nn>_<topic>_<register>`.
-- **One transcript layout** for both ([scripts/transcript.py](scripts/transcript.py)):
+- **One transcript layout** for both ([src/kallim/transcript.py](src/kallim/transcript.py)):
   a `#` title, `##` sections, numbered pairs, English then Arabic. For reading
   material the same text is the render input, the approved page and the Notion
   page, so what you approve is what is voiced and what you read. The parser is
@@ -352,7 +352,6 @@ pydub needs for MP3 encoding and `extract_audio.py` calls directly.
 
 ```
 kallim/
-├── cli.py               # the `kallim` entrypoint
 ├── pyproject.toml       # package config, dependencies, console script
 ├── README.md            # how to use it
 ├── DESIGN.md            # this file
@@ -362,29 +361,31 @@ kallim/
 ├── chunks.csv           # the live MSA bank
 ├── egyptian.csv         # the frozen Egyptian bank
 ├── .env.example         # template for the gitignored .env
-├── scripts/             # all Python modules
-│   ├── model.py         # domain types: Utterance, Chunk, Speaker, Speech, TOPICS
-│   ├── chunks.py        # the chunks.csv loader and the Chunks collection
-│   ├── config.py        # paths and constants
-│   ├── command.py       # what generate and anki share: scoping, dry runs
-│   ├── cache.py         # content-addressed audio cache + mp3 codec
-│   ├── anki_progress.py # which bank chunks are being learned in Anki
-│   ├── audio.py         # ElevenLabs adapters, quota, stitching
-│   ├── shadow.py        # shadowing audio from one transcript or topic
-│   ├── transcript.py    # the one shadowing transcript layout
-│   ├── generate.py      # shadowing audio for every topic
-│   ├── generate_anki.py # Anki deck
-│   ├── script.py        # clean transcript -> two-voice conversation MP3
-│   ├── transcribe.py    # lesson recording -> MP3 and raw transcript
-│   ├── extract_audio.py # recording -> small MP3
-│   ├── drive.py         # Google Drive as the place lessons are kept
-│   ├── lesson.py        # a lesson's parts, fetched from storage and pushed back
-│   ├── harvest.py       # vocab candidates -> appended, validated chunks
-│   ├── lint.py          # bank validation
-│   ├── plan.py          # dry-run cost reporting
-│   ├── prune.py         # orphaned-audio deletion
-│   ├── tags.py          # the topic registry, rendered
-│   └── utils.py         # ids, hashing, Arabic normalisation, CSV io, run dirs
+├── src/
+│   └── kallim/          # all Python modules
+│       ├── cli.py           # the `kallim` entrypoint
+│       ├── model.py         # domain types: Utterance, Chunk, Speaker, Speech, TOPICS
+│       ├── chunks.py        # the chunks.csv loader and the Chunks collection
+│       ├── config.py        # paths and constants
+│       ├── command.py       # what generate and anki share: scoping, dry runs
+│       ├── cache.py         # content-addressed audio cache + mp3 codec
+│       ├── anki_progress.py # which bank chunks are being learned in Anki
+│       ├── audio.py         # ElevenLabs adapters, quota, stitching
+│       ├── shadow.py        # shadowing audio from one transcript or topic
+│       ├── transcript.py    # the one shadowing transcript layout
+│       ├── generate.py      # shadowing audio for every topic
+│       ├── generate_anki.py # Anki deck
+│       ├── script.py        # clean transcript -> two-voice conversation MP3
+│       ├── transcribe.py    # lesson recording -> MP3 and raw transcript
+│       ├── extract_audio.py # recording -> small MP3
+│       ├── drive.py         # Google Drive as the place lessons are kept
+│       ├── lesson.py        # a lesson's parts, fetched from storage and pushed back
+│       ├── harvest.py       # vocab candidates -> appended, validated chunks
+│       ├── lint.py          # bank validation
+│       ├── plan.py          # dry-run cost reporting
+│       ├── prune.py         # orphaned-audio deletion
+│       ├── tags.py          # the topic registry, rendered
+│       └── utils.py         # ids, hashing, Arabic normalisation, CSV io, run dirs
 ├── tests/               # pytest suite
 ├── rubrics/             # what a clean transcript and a good chunk look like
 ├── .claude/             # skills and the review agents that apply the rubrics

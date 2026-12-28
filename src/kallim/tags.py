@@ -1,6 +1,6 @@
 """Kallim — Render the topic registry from the canonical source.
 
-``TOPICS`` lives once, in ``scripts.model``. This command renders it so the
+``TOPICS`` lives once, in ``kallim.model``. This command renders it so the
 extract-vocab skill can fetch topics and their descriptions at run time instead
 of carrying its own copy that could drift.
 """
@@ -22,7 +22,7 @@ def render_tags() -> str:
     return "\n".join(
         [
             "Topic — what a chunk is about. One registered slug per chunk;",
-            "adding one costs a line in TOPICS (scripts/model.py).",
+            "adding one costs a line in TOPICS (src/kallim/model.py).",
             "",
             *rows,
         ]

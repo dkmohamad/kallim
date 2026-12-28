@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.extract_audio import extract_audio
+from kallim.extract_audio import extract_audio
 
 
 @pytest.fixture

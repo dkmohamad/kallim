@@ -5,7 +5,7 @@ view of the cache dir (assignment writes, access decodes, del unlinks). It
 encodes/decodes through a ``Codec``, the single place this module imports pydub;
 the cache builds its codec lazily, so commands that only delete cache files
 (prune) never load pydub. PLC0415 is waived here in pyproject for that one
-import. The chunk-side loader/grouping lives in ``scripts.chunks``.
+import. The chunk-side loader/grouping lives in ``kallim.chunks``.
 """
 
 from __future__ import annotations

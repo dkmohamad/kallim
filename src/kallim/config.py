@@ -40,7 +40,7 @@ STT_MAX_SPEAKERS = 2
 # An hour-long recording can take longer than the client's four-minute default.
 STT_TIMEOUT_SECONDS = 1800
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 AUDIO_DIR = PROJECT_ROOT / "audio"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 SCRATCH_DIR = PROJECT_ROOT / "scratch"  # gitignored; transient working files

@@ -13,12 +13,12 @@ import pytest
 from pydub import AudioSegment
 from pydub.utils import mediainfo
 
-from scripts import script as script_module
-from scripts.audio import Quota
-from scripts.cache import AudioCache
-from scripts.lesson import Lesson, LessonId, Part, Status
-from scripts.model import PlayableAudio, Register, Speaker, Speech, Utterance
-from scripts.script import Line, Script, run, stitch, synthesise
+from kallim import script as script_module
+from kallim.audio import Quota
+from kallim.cache import AudioCache
+from kallim.lesson import Lesson, LessonId, Part, Status
+from kallim.model import PlayableAudio, Register, Speaker, Speech, Utterance
+from kallim.script import Line, Script, run, stitch, synthesise
 
 TRANSCRIPT = """الدَّرْسُ
 The Lesson

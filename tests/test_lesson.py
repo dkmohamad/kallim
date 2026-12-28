@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import lesson as lesson_module
-from scripts import transcribe as transcribe_module
-from scripts.lesson import (
+from kallim import lesson as lesson_module
+from kallim import transcribe as transcribe_module
+from kallim.lesson import (
     Lesson,
     LessonId,
     Part,
@@ -19,8 +19,7 @@ from scripts.lesson import (
     run_fetch,
     run_push,
 )
-from scripts.transcribe import transcribe
-
+from kallim.transcribe import transcribe
 
 _CLEAN = """الدَّرْسُ
 The Lesson

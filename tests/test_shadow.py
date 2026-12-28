@@ -12,10 +12,10 @@ from typing import cast
 import pytest
 from pydub import AudioSegment
 
-from scripts.cache import AudioCache
-from scripts.chunks import Chunks
-from scripts.config import AUDIO_DIR, SHADOW_AUDIO_DIR
-from scripts.model import (
+from kallim.cache import AudioCache
+from kallim.chunks import Chunks
+from kallim.config import AUDIO_DIR, SHADOW_AUDIO_DIR
+from kallim.model import (
     Chunk,
     ContentBlockedError,
     PlayableAudio,
@@ -23,14 +23,14 @@ from scripts.model import (
     Speech,
     Utterance,
 )
-from scripts.shadow import (
+from kallim.shadow import (
     ANKI_TRACK_NAME,
     ANKI_TRACK_TITLE,
     Source,
     render_pairs,
     report,
 )
-from scripts.transcript import Pair, Transcript
+from kallim.transcript import Pair, Transcript
 
 TRANSCRIPT = """# Baghdad
 

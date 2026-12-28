@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Kallim CLI — unified entrypoint for all commands.
 
 Each subparser declares its own flags once and binds its command's ``run(args)``
@@ -8,7 +7,7 @@ via ``set_defaults(func=...)``; ``main`` parses and calls ``args.func(args)``.
 import argparse
 from collections.abc import Callable
 
-from scripts import (
+from . import (
     generate,
     generate_anki,
     harvest,
@@ -20,8 +19,8 @@ from scripts import (
     tags,
     transcribe,
 )
-from scripts.config import CHUNKS_CSV, anki_collection
-from scripts.drive import make_drive_storage
+from .config import CHUNKS_CSV, anki_collection
+from .drive import make_drive_storage
 
 __all__ = ["main"]
 

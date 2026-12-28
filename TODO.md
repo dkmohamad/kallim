@@ -38,7 +38,7 @@ removes are all in README under *Output* and *Anki workflow*.
   not be moved too early.
 
 - **Move the remaining skills off Notion.** Lessons are kept in lesson storage
-  (`LessonStorage` in [scripts/lesson.py](scripts/lesson.py)), and Notion is only for freeform
+  (`LessonStorage` in [src/kallim/lesson.py](src/kallim/lesson.py)), and Notion is only for freeform
   notes. Three skills still depend on it, and the README describes them as they
   are, so each change updates both:
   - `distil-lesson` still finds past lessons in the Recordings database. A file

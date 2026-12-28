@@ -9,8 +9,8 @@ from typing import Any, cast
 import pytest
 from requests import Session
 
-from scripts.drive import DriveStorage
-from scripts.lesson import LessonId, Part, Status
+from kallim.drive import DriveStorage
+from kallim.lesson import LessonId, Part, Status
 
 _DRIVE = "drive-id"
 _LESSON = LessonId("folder")

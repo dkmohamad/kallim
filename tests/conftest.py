@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from scripts.anki_progress import CardQueue, CardType
-from scripts.chunks import Chunks
-from scripts.generate_anki import MODEL_ID, note_guid
-from scripts.model import Chunk, Register, Utterance
+from kallim.anki_progress import CardQueue, CardType
+from kallim.chunks import Chunks
+from kallim.generate_anki import MODEL_ID, note_guid
+from kallim.model import Chunk, Register, Utterance
 
 # A card's (type, queue, ivl).
 _NEW = (CardType.NEW, CardQueue.NEW, 0)

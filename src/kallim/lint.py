@@ -2,7 +2,7 @@
 
 Two checks. Per row: build a Chunk from it, so malformed rows, an unknown
 register and an unregistered topic are reported with their line number (the
-rules live on Chunk in scripts.model). Across rows: duplicate ids, and two rows
+rules live on Chunk in kallim.model). Across rows: duplicate ids, and two rows
 whose Arabic folds to the same identity once diacritics are stripped.
 
 The duplicate check lives **here** rather than in the harvest because a row

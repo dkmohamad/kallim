@@ -110,7 +110,7 @@ about al-Andalus, the Ottoman era or the Islamic Golden Age?* If so it is
 
 Propose an existing topic where one fits. Propose a new slug only where a real
 dossier is missing, say so explicitly, and never invent a topic for a single row.
-Note that a new topic needs a line in `TOPICS` (`scripts/model.py`) before it can
+Note that a new topic needs a line in `TOPICS` (`src/kallim/model.py`) before it can
 be harvested; say so when you propose one.
 
 **There is no tag column, and no per-era topics.** All of the Arab and Islamic

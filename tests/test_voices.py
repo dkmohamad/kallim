@@ -7,8 +7,8 @@ matters is that a missing one is caught before anything is billed.
 
 import pytest
 
-from scripts.audio import make_client, voice_map
-from scripts.model import Register, Speaker
+from kallim.audio import make_client, voice_map
+from kallim.model import Register, Speaker
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, **ids: str) -> None:

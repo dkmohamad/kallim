@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from scripts.harvest import BANKS, harvest, load_candidates
-from scripts.harvest import run as harvest_run
-from scripts.model import Chunk, Priority, Register, VocabEntry
-from scripts.utils import read_csv_rows, write_csv_rows
+from kallim.harvest import BANKS, harvest, load_candidates
+from kallim.harvest import run as harvest_run
+from kallim.model import Chunk, Priority, Register, VocabEntry
+from kallim.utils import read_csv_rows, write_csv_rows
 
 # The candidate shape without a priority column, taken from the source of truth
 # so a schema change flows into these tests instead of passing stale.
@@ -325,8 +325,8 @@ def test_run_harvests_end_to_end_against_substituted_banks(
         if not copy.exists():
             copy.write_bytes(real.read_bytes())
         banks[register] = copy
-    monkeypatch.setattr("scripts.harvest.BANKS", banks)
-    monkeypatch.setattr("scripts.harvest.CHUNKS_CSV", banks[Register.MSA])
+    monkeypatch.setattr("kallim.harvest.BANKS", banks)
+    monkeypatch.setattr("kallim.harvest.CHUNKS_CSV", banks[Register.MSA])
 
     candidates = _candidates(
         tmp_path,

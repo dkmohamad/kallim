@@ -3,8 +3,8 @@
 from pathlib import Path
 from typing import cast
 
-from scripts.cache import AudioCache, ensure_cached
-from scripts.model import Chunk, ContentBlockedError, PlayableAudio, Utterance
+from kallim.cache import AudioCache, ensure_cached
+from kallim.model import Chunk, ContentBlockedError, PlayableAudio, Utterance
 
 
 class _FakeClip:

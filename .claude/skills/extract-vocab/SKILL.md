@@ -151,7 +151,7 @@ drift from the code; a copied table goes stale the moment a topic is added:
 uv run kallim tags
 ```
 
-Source of truth: `TOPICS` in [model.py](../../../scripts/model.py); harvest rejects anything else,
+Source of truth: `TOPICS` in [model.py](../../../src/kallim/model.py); harvest rejects anything else,
 so if the source really is a new dossier, report it rather than inventing a
 slug — it needs a line in `TOPICS` first. Which topic is under current study is
 a syllabus question, not a property of the registry, so the listing does not

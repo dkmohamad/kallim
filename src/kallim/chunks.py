@@ -4,7 +4,7 @@
 (``Chunks.load``), narrows to a topic (``section``), groups into ``Section``
 output units (``sections``), and owns the identity lookups harvest/prune dedup on
 (``arabic_keys``/``audio_keys``). No audio dependencies live here — the
-content-addressed audio cache is ``scripts.cache``.
+content-addressed audio cache is ``kallim.cache``.
 """
 
 from __future__ import annotations

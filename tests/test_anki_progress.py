@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.anki_progress import learning
-from scripts.chunks import Chunks
+from kallim.anki_progress import learning
+from kallim.chunks import Chunks
 
 
 def test_learning_should_select_learning_relearning_and_young_reviews(

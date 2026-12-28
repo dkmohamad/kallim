@@ -157,7 +157,7 @@ command's output; report any.
   the Drive replace tool, so the link on the phone stays the same; upload it
   under that name only the first time. Likewise update the existing
   `Shadowing — <Title>` page (`notion-update-page`) rather than creating
-  another. The name and title are fixed in `scripts/shadow.py`
+  another. The name and title are fixed in `src/kallim/shadow.py`
   (`ANKI_TRACK_NAME`, `ANKI_TRACK_TITLE`), so they match on every run.
 - **Report:** the page link, the duration, the credits spent, and any line
   that was left out.

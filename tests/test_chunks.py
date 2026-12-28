@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.chunks import Chunks
-from scripts.model import Chunk
+from kallim.chunks import Chunks
+from kallim.model import Chunk
 
 # One phrase in two spellings (vocalized + bare) sharing an English gloss.
 _ROWS = [
