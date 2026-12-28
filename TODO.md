@@ -25,18 +25,18 @@ removes are all in README under *Output* and *Anki workflow*.
   none to the chunk library: David reviews them in a session first. The words the teacher
   types in the meeting chat are a second source, which nothing reads yet.
 
-- **Bring the past lessons in.** Their recordings are on David's computer or attached to
-  their entries in the Notion Recordings database. Each needs a dated folder in the
-  shared drive with its recording, and any vocab from its chat in a text file beside it.
-  Copy the recordings, and leave the Notion entries as they are until David archives the
-  database. The daily task then does one a day. Voicing one costs 8,000 to 9,000
-  ElevenLabs credits.
+- **Bring the past lessons in.** Most are in the shared drive's **Past lessons** folder,
+  each in a dated folder with its recording. Move a folder into **Lessons** to have it
+  done: the daily task does one a day, oldest first. Voicing one costs 4,500 to 9,000
+  ElevenLabs credits. A few recordings are still only on David's computer, because they
+  need trimming first. Leave the Notion entries as they are until David archives the
+  database.
 
 - **Move new lessons into the shared drive automatically.** A Google automation is the
-  idea, not yet tried. Go by `[Arabic lesson]` in the meeting's title, which Meet carries
-  into the folder's name. Never look inside recordings, because other meetings are
-  private. Meet makes the folder a few minutes before the recording arrives, so it must
-  not be moved too early.
+  idea, not yet tried. It would put them in **Lessons**. Go by `[Arabic lesson]` in the
+  meeting's title, which Meet carries into the folder's name. Never look inside
+  recordings, because other meetings are private. Meet makes the folder a few minutes
+  before the recording arrives, so it must not be moved too early.
 
 - **Gates that refuse a bad commit, as the shared policy promises.** The
   README now points contributors at `@casomoltd/tooling`'s public

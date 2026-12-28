@@ -11,7 +11,7 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Hear any text read aloud | `uv run kallim speak <file> --render` | An MP3 of exactly what is written, beside it |
 | Practise a topic from my chunk library | `uv run kallim compose --topic <topic>`, then `uv run kallim speak <its text> --render` | English, time to say it, then the Arabic, chunk by chunk |
 | Practise what I'm learning in Anki | `uv run kallim compose --anki`, then `uv run kallim speak <its text> --render` | The same, from the cards in learning or a young review |
-| Read and listen to a lesson as a clean conversation | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
+| Read and listen to a lesson as a clean conversation | Put its one recording in a folder of its own in **Lessons**, in the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
 | Turn a raw transcript, captions or an article into clean Arabic | `/clean <file>` | Correct, fully vowelled Arabic in short lines, beside it |
 | Put English under Arabic | `/translate <file>` | The same file, with English under each line that had none |
 | Find vocab in a lesson, a voice note or any Arabic text | `/extract <text or lesson folder>` | Candidates with a reviewer's advice, for you to choose from. The ones you accept go in the chunk bank |
@@ -36,10 +36,11 @@ To have a lesson done again, delete its `METADATA.txt`, its clean transcript and
 conversation MP3. To have only the conversation voiced again, keep the transcript.
 The raw transcript is reused, and a lesson without one is paid for again.
 
-A folder is skipped, and the task's report says why, if it has no date, a
-`METADATA.txt` without exactly one of those statuses, two copies of one of these
-files, a Google Doc in place of one, or two recordings and nothing made from them
-yet.
+A folder is skipped, and the task's report says why, if it has a date but is at the top
+of the drive and not in **Lessons**. So is one in **Lessons** with no date, a
+`METADATA.txt` without exactly one of those statuses, two copies of one of these files,
+a Google Doc in place of one, or two recordings and nothing made from them yet. Practice
+audio can go in the folder too, as `shadowing.mp3`, and isn't taken for a recording.
 
 ## What a text sounds like
 

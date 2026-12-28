@@ -1,8 +1,9 @@
 # The daily lesson task
 
 A Claude Code scheduled task takes the oldest waiting lesson in the Arabic shared
-drive, transcribes it, cleans and translates the transcript, voices it and puts
-everything back in the lesson's folder. This is how to set it up again from nothing.
+drive's **Lessons** folder, transcribes it, cleans and translates the transcript,
+voices it and puts everything back in the lesson's own folder. This is how to set it up
+again from nothing.
 What a lesson's folder holds, and how to have one done again, is in the
 [README](README.md#what-do-you-want-to-do).
 
@@ -20,12 +21,15 @@ In the lesson's Calendar event, open **Video call options** before the lesson st
 - Turn **continuous meeting chat** off, so that the lesson's chat is saved with it.
 
 Meet makes a folder for the meeting, named after it with the date, and puts the
-recording in it. Move that folder into the shared drive once the recording is there.
+recording in it. Move that folder into **Lessons**, in the shared drive, once the
+recording is there.
 
 ## Google Drive
 
 1. Make a shared drive for the lessons. A service account can't own files, so an
-   ordinary shared folder won't do.
+   ordinary shared folder won't do. At the top of it make a folder called **Lessons**,
+   the only place the task looks. `fetch` names any dated folder left at the top of the
+   drive.
 2. In a Google Cloud project, turn on the Drive API, then make a service account with
    no roles and a JSON key. Never put the key file in this repo, which is public.
 3. Add the service account to the shared drive as **Contributor**. It can add and edit

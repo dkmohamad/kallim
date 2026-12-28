@@ -13,8 +13,9 @@ from kallim.drive import DriveStorage
 from kallim.lesson import LessonId, Part, Status
 
 _DRIVE = "drive-id"
+_HOME_ID = "home-id"
 _LESSON = LessonId("folder")
-_NAME = "[Arabic lesson] 2026-12-16"
+_NAME = "2026-12-16_at-the-market"
 _CONTENT = b"what Drive sends"
 
 
@@ -28,15 +29,18 @@ def _file(name: str, mime_type: str = "text/plain", md5: str = "") -> dict[str, 
     }
 
 
-def _folder(name: str = _NAME) -> dict[str, Any]:
+def _folder(
+    name: str = _NAME, *, id_: str = _LESSON, parent: str = _HOME_ID
+) -> dict[str, Any]:
     return {
-        "id": _LESSON,
+        "id": id_,
         "name": name,
         "mimeType": "application/vnd.google-apps.folder",
-        "parents": [_DRIVE],
+        "parents": [parent],
     }
 
 
+_LESSONS = _folder("Lessons", id_=_HOME_ID, parent=_DRIVE)
 _RECORDING = _file("Lesson – Recording", "video/mp4")
 _CLIP = _file("homework.mp3", "audio/mpeg")
 
@@ -74,7 +78,7 @@ class _FakeHttp:
         md5: str | None = None,
         content: str | None = None,
     ) -> None:
-        self._pages = pages
+        self.pages = [list(page) for page in pages]
         self._md5 = md5
         self._served = _CONTENT if content is None else content.encode()
         self.method = ""
@@ -87,8 +91,8 @@ class _FakeHttp:
         if params.get("alt") == "media":
             return _Reply({}, content=self._served)
         number = int(params.get("pageToken", "0"))
-        page: dict[str, Any] = {"files": self._pages[number]}
-        if number + 1 < len(self._pages):
+        page: dict[str, Any] = {"files": self.pages[number]}
+        if number + 1 < len(self.pages):
             page["nextPageToken"] = str(number + 1)
         return _Reply(page)
 
@@ -104,6 +108,12 @@ class _FakeHttp:
 
 
 def _drive(http: _FakeHttp) -> DriveStorage:
+    """A drive that has its ``Lessons`` folder, beside whatever ``http`` serves."""
+    http.pages[-1].append(_LESSONS)
+    return _bare_drive(http)
+
+
+def _bare_drive(http: _FakeHttp) -> DriveStorage:
     return DriveStorage(cast(Session, http), _DRIVE)
 
 
@@ -113,6 +123,48 @@ def test_lesson_date_should_be_read_from_either_folder_style(name: str) -> None:
     [lesson] = _drive(_FakeHttp([_folder(name)])).lessons()
 
     assert lesson.date == datetime.date(2026, 12, 16)
+
+
+def test_lesson_left_at_the_top_of_the_drive_should_be_named(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """It isn't in Lessons, so it would wait for ever if nothing said so."""
+    loose = _folder("2026-12-17_loose", id_="loose", parent=_DRIVE)
+    past = _folder("Past lessons", id_="past", parent=_DRIVE)
+    older = _folder("2026-01-05_older", id_="older", parent="past")
+
+    with caplog.at_level(logging.WARNING):
+        [lesson] = _drive(_FakeHttp([loose, past, older, _folder()])).lessons()
+
+    assert lesson.id == _LESSON
+    assert caplog.messages == [
+        "Skipped: '2026-12-17_loose' is not in the Lessons folder"
+    ]
+
+
+def test_missing_lessons_folder_should_be_an_error() -> None:
+    """If it were renamed, ``fetch`` would otherwise say nothing is waiting."""
+    renamed = _folder("Arabic lessons", id_=_HOME_ID, parent=_DRIVE)
+
+    with pytest.raises(FileNotFoundError, match="no Lessons folder"):
+        _bare_drive(_FakeHttp([renamed, _folder()])).lessons()
+
+
+def test_two_lessons_folders_should_be_an_error() -> None:
+    """Drive allows two of one name, and lessons in the other would be missed."""
+    second = _folder("lessons", id_="second", parent=_DRIVE)
+
+    with pytest.raises(ValueError, match="more than one Lessons folder"):
+        _drive(_FakeHttp([second])).lessons()
+
+
+def test_practice_audio_should_not_be_taken_for_the_recording() -> None:
+    """A lesson with ``shadowing.mp3`` in its folder still has one recording."""
+    practice = _file("Shadowing.mp3", "audio/mpeg")
+
+    [lesson] = _drive(_FakeHttp([_folder(), _RECORDING, practice])).lessons()
+
+    assert lesson.parts == {Part.RECORDING}
 
 
 def test_lessons_should_know_each_part_by_its_name() -> None:

@@ -1,7 +1,7 @@
 """Lessons kept as folders in the Arabic shared drive.
 
-Each lesson is one folder, dated in its name, holding the recording and
-everything made from it.
+Each lesson is one folder in the drive's ``Lessons`` folder, dated in its name, holding
+the recording and everything made from it.
 
 There is no login here: this runs in a Claude Code cloud environment, whose
 proxy adds the Google login to each request. ``DRIVE_ID`` names the shared drive.
@@ -12,7 +12,7 @@ import hashlib
 import logging
 import os
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Self
@@ -33,6 +33,9 @@ _CHUNK_BYTES = 8 * 1024 * 1024
 _TIMEOUT_SECONDS = 300
 _ALL_DRIVES = {"supportsAllDrives": "true"}
 
+# The folder at the top of the drive that every lesson's own folder goes in.
+_HOME = "Lessons"
+
 # Meet writes 2026/12/27 in a folder's name; one made by hand has 2026-12-27.
 _DATE_RE = re.compile(r"(\d{4})[/-](\d{2})[/-](\d{2})")
 
@@ -45,6 +48,9 @@ _NAMES = {
     Part.CONVERSATION: "conversation.mp3",
     Part.NOTES: "NOTES.txt",
 }
+
+# Practice audio kept in a lesson's folder. It is never the recording.
+_PRACTICE = "shadowing.mp3"
 
 # The lesson's date and status, one "name: value" to a line.
 _METADATA = "METADATA.txt"
@@ -152,11 +158,13 @@ class _Folder:
         return lesson
 
     def _recordings(self) -> list[_File]:
-        """Any audio or video kallim didn't make."""
+        """Any audio or video that could be the lesson."""
         return [
             file
             for file in self.files
-            if file.mime_type.startswith(("video/", "audio/")) and not file.part
+            if file.mime_type.startswith(("video/", "audio/"))
+            and not file.part
+            and file.key != _PRACTICE
         ]
 
 
@@ -168,12 +176,21 @@ class DriveStorage:
         self._drive_id = drive_id
 
     def lessons(self) -> list[Lesson]:
-        """Every lesson folder at the top of the drive.
+        """Every lesson in the ``Lessons`` folder.
 
-        One that can't be read is logged and left out.
+        One that can't be read is logged and left out. So is a dated folder at the
+        top of the drive: it is probably a lesson nobody moved.
+
+        Raises:
+            FileNotFoundError: If the drive has no ``Lessons`` folder.
+            ValueError: If it has more than one.
         """
+        files = list(self._files())
+        for file in _folders_in(self._drive_id, files):
+            if _DATE_RE.search(file.name):
+                logger.warning("Skipped: %r is not in the %s folder", file.name, _HOME)
         found: list[Lesson] = []
-        for folder in self._folders():
+        for folder in self._folders(files):
             try:
                 folder.check()
                 found.append(folder.as_lesson(self._status(folder)))
@@ -260,17 +277,25 @@ class DriveStorage:
             raise OSError(f"{name} does not match its copy: {remedy}")
 
     def _folder(self, lesson_id: LessonId) -> _Folder:
-        for folder in self._folders():
+        for folder in self._folders(list(self._files())):
             if folder.id == lesson_id:
                 return folder
-        raise LookupError(f"no lesson folder {lesson_id} in the shared drive")
+        raise LookupError(f"no lesson folder {lesson_id} in {_HOME}")
 
-    def _folders(self) -> list[_Folder]:
-        files = list(self._files())
+    def _folders(self, files: Sequence[_File]) -> list[_Folder]:
+        """Each folder in ``Lessons``, with what it holds."""
+        homes = [
+            file
+            for file in _folders_in(self._drive_id, files)
+            if file.name.casefold() == _HOME.casefold()
+        ]
+        if not homes:
+            raise FileNotFoundError(f"no {_HOME} folder at the top of the shared drive")
+        if len(homes) > 1:
+            raise ValueError(f"more than one {_HOME} folder in the shared drive")
         return [
             _Folder(file.id, file.name, tuple(f for f in files if file.id in f.parents))
-            for file in files
-            if file.mime_type == _FOLDER and self._drive_id in file.parents
+            for file in _folders_in(homes[0].id, files)
         ]
 
     def _files(self) -> Iterator[_File]:
@@ -291,6 +316,10 @@ class DriveStorage:
             if "nextPageToken" not in page:
                 return
             params["pageToken"] = page["nextPageToken"]
+
+
+def _folders_in(parent_id: str, files: Iterable[_File]) -> list[_File]:
+    return [f for f in files if f.mime_type == _FOLDER and parent_id in f.parents]
 
 
 def make_drive_storage() -> DriveStorage:
