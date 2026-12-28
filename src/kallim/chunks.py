@@ -1,8 +1,8 @@
 """The chunks.csv loader and the Chunks collection — the chunk side of persistence.
 
 ``Chunks`` is the domain collection of chunks: it loads chunks.csv
-(``Chunks.load``), narrows to a topic (``section``), groups into ``Section``
-output units (``sections``), and owns the identity lookups harvest/prune dedup on
+(``Chunks.load``), narrows to a topic (``section``), groups into ``Section``s
+(``sections``), and owns the identity lookups harvest/prune dedup on
 (``arabic_keys``/``audio_keys``). No audio dependencies live here — the
 content-addressed audio cache is ``kallim.cache``.
 """
@@ -14,25 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .model import Chunk, Register
-from .transcript import Transcript
 from .utils import normalize_arabic, read_csv_rows
 
-__all__ = ["Chunks", "Section", "heading"]
-
-
-def heading(slug: str) -> str:
-    """A slug as a transcript heading, e.g. ``daily_life`` -> ``Daily Life``."""
-    return slug.replace("_", " ").title()
+__all__ = ["Chunks", "Section"]
 
 
 @dataclass(frozen=True, slots=True)
 class Section:
-    """Chunks sharing a topic and Arabic register — one output unit.
-
-    The group ``generate`` writes a single MP3 (and transcript) per, and the
-    dry-run report tallies per. Owns its own ``label`` so the real run and the
-    dry run can't format it differently.
-    """
+    """Chunks sharing a topic and Arabic register: what the dry run tallies by."""
 
     topic: str
     register: Register
@@ -43,25 +32,12 @@ class Section:
         """Human label for the section, e.g. ``greetings (egyptian)``."""
         return f"{self.topic} ({self.register})"
 
-    @property
-    def title(self) -> str:
-        """The section's transcript heading, e.g. ``Greetings (Egyptian)``."""
-        return heading(self.label)
-
-    def slug(self, index: int) -> str:
-        """Filename stem for this section's outputs, e.g. ``03_dining_egyptian``."""
-        return f"{index:02d}_{self.topic}_{self.register}"
-
-    def transcript(self) -> str:
-        """The section transcript, in the one shadowing layout."""
-        return Transcript.of_chunks(self.title, self.chunks).render()
-
 
 class Chunks(Collection[Chunk]):
     """The collection of chunks, owning the chunk-set operations callers need.
 
     Loads from CSV (``load``), narrows to one topic (``section``), groups
-    into ``Section`` output units (``sections``), and derives the identity sets
+    into ``Section``s (``sections``), and derives the identity sets
     harvest and prune dedup on: ``arabic_keys`` (diacritics-insensitive dedup) and
     ``audio_keys`` (every utterance's audio content key, for orphan detection).
     """
@@ -107,9 +83,7 @@ class Chunks(Collection[Chunk]):
     def sections(self) -> list[Section]:
         """Group into ``Section`` units by (topic, Arabic register).
 
-        Preserves first-seen order, so the output sections follow the CSV. Shared
-        by the real run (``generate``) and the dry-run report (``plan``) so both
-        see the same sectioning.
+        Preserves first-seen order, so the sections follow the CSV.
         """
         groups: dict[tuple[str, Register], list[Chunk]] = {}
         for chunk in self:

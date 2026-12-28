@@ -1,4 +1,4 @@
-"""Tests for ensure_cached's content-policy skip (the blocked-utterance path)."""
+"""Tests for the content-policy skip and for clips kept in two folders."""
 
 from pathlib import Path
 from typing import cast
@@ -62,3 +62,20 @@ def test_ensure_cached_should_cache_both_sides_when_nothing_is_blocked(
     )
 
     assert all(utt.key in cache for utt in chunk.utterances)
+
+
+def test_a_clip_in_either_folder_should_be_used_where_it_is(tmp_path: Path) -> None:
+    """``anki`` and ``speak`` each find what the other paid for, and replace it there.
+
+    Only a cache's own folder is iterated, because ``prune`` deletes from what it
+    iterates.
+    """
+    clip = cast(PlayableAudio, _FakeClip())
+    AudioCache(tmp_path / "bank")["a"] = clip
+    cache = AudioCache(tmp_path / "scripts", tmp_path / "bank")
+    cache["a"] = clip
+    cache["b"] = clip
+    assert "a" in cache
+    assert cache.file("a").parent.name == "bank"
+    assert cache.file("b").parent.name == "scripts"
+    assert set(cache) == {"b"}

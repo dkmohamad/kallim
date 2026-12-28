@@ -5,27 +5,31 @@ via ``set_defaults(func=...)``; ``main`` parses and calls ``args.func(args)``.
 """
 
 import argparse
+import sys
 from collections.abc import Callable
 
+from dotenv import load_dotenv
+
 from . import (
-    generate,
+    compose,
     generate_anki,
     harvest,
     lesson,
     lint,
     prune,
     script,
-    shadow,
+    speak,
     tags,
     transcribe,
 )
+from .audio import list_voices
 from .config import CHUNKS_CSV, anki_collection
 from .drive import make_drive_storage
 
 __all__ = ["main"]
 
 # A review card counts as still being learned until its interval passes this
-# many days. Past it the card is settled, and shadowing it adds little.
+# many days. Past it the card is settled, and practising it adds little.
 _ANKI_MAX_IVL = 21
 
 
@@ -35,29 +39,6 @@ def main() -> None:
         description="Arabic language learning toolkit",
     )
     sub = parser.add_subparsers(dest="command")
-
-    gen = sub.add_parser("generate", help="Generate shadowing audio from chunks.csv")
-    gen.add_argument(
-        "--input", "-i", default=str(CHUNKS_CSV), help="Path to chunks CSV file"
-    )
-    gen.add_argument("--section", "-s", help="Process only chunks with this topic")
-    gen.add_argument(
-        "--pause",
-        type=float,
-        default=2.0,
-        help="Pause duration in seconds (between English/Arabic and between chunks)",
-    )
-    gen.add_argument(
-        "--force",
-        action="store_true",
-        help="Regenerate audio even when the cached file exists",
-    )
-    gen.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Report what would be synthesised (and its credit cost) without doing it",
-    )
-    gen.set_defaults(func=generate.run)
 
     anki = sub.add_parser("anki", help="Generate Anki flashcard deck from chunks.csv")
     anki.add_argument(
@@ -112,61 +93,11 @@ def main() -> None:
     )
     scr.set_defaults(func=script.run)
 
-    shd = sub.add_parser(
-        "shadow",
-        help="Render English-then-Arabic shadowing audio from a transcript or a topic",
-    )
-    src = shd.add_mutually_exclusive_group(required=True)
-    src.add_argument(
-        "transcript",
-        nargs="?",
-        help="An approved reading-material transcript, <slug>-transcript.md",
-    )
-    src.add_argument("--topic", help="Shadow one topic of a bank instead")
-    src.add_argument(
-        "--anki",
-        action="store_true",
-        help="Shadow the bank chunks being learned in Anki instead",
-    )
-    shd.add_argument(
-        "--input",
-        "-i",
-        default=str(CHUNKS_CSV),
-        help="The bank --topic and --anki read from",
-    )
-    shd.add_argument(
-        "--collection",
-        default=str(anki_collection()),
-        help="Only with --anki: the collection to read (sync desktop Anki first)",
-    )
-    shd.add_argument(
-        "--max-ivl",
-        type=int,
-        default=_ANKI_MAX_IVL,
-        help="Only with --anki: days of interval past which a card is learned",
-    )
-    shd.add_argument(
-        "--pause",
-        type=float,
-        default=2.5,
-        help="Gap after each English and each Arabic clip, in seconds",
-    )
-    shd.add_argument(
-        "--render",
-        action="store_true",
-        help="Actually synthesise and stitch (default is a dry run with costs)",
-    )
-    shd.add_argument(
-        "--force",
-        action="store_true",
-        help="Re-synthesise every clip even when it is cached",
-    )
-    shd.set_defaults(func=shadow.run)
-
+    _add_audio_commands(sub.add_parser)
     _add_lesson_commands(sub.add_parser)
 
     voices = sub.add_parser("voices", help="List available ElevenLabs voices")
-    voices.set_defaults(func=generate.list_installed_voices)
+    voices.set_defaults(func=_voices)
 
     tag = sub.add_parser(
         "tags", help="List the topic registry and each topic's description"
@@ -195,9 +126,59 @@ def main() -> None:
         raise SystemExit(1)
     # Commands return the text to display (or None); the CLI is the one place
     # that prints — every other module returns strings (enforced by ruff T20).
-    output = args.func(args)
+    try:
+        output = args.func(args)
+    except (ValueError, FileNotFoundError) as exc:
+        sys.exit(f"Error: {exc}")
     if output is not None:
         print(output)
+
+
+def _add_audio_commands(add_parser: Callable[..., argparse.ArgumentParser]) -> None:
+    spk = add_parser("speak", help="Read a text aloud as one MP3, as it is written")
+    spk.add_argument("text", help="The text. The MP3 goes beside it.")
+    spk.add_argument(
+        "--render",
+        action="store_true",
+        help="Actually synthesise and stitch (default is a dry run with costs)",
+    )
+    spk.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-synthesise every line even when its clip is cached",
+    )
+    spk.set_defaults(func=speak.run)
+
+    cmp = add_parser(
+        "compose",
+        help="Write chunks out as texts to speak: a topic, what is being learned "
+        "in Anki, or every topic",
+    )
+    which = cmp.add_mutually_exclusive_group()
+    which.add_argument("--topic", help="Only this topic")
+    which.add_argument(
+        "--anki", action="store_true", help="Only the chunks being learned in Anki"
+    )
+    cmp.add_argument(
+        "--input", "-i", default=str(CHUNKS_CSV), help="Path to chunks CSV file"
+    )
+    cmp.add_argument(
+        "--collection",
+        default=str(anki_collection()),
+        help="Only with --anki: the collection to read (sync desktop Anki first)",
+    )
+    cmp.add_argument(
+        "--max-ivl",
+        type=int,
+        default=_ANKI_MAX_IVL,
+        help="Only with --anki: days of interval past which a card is learned",
+    )
+    cmp.set_defaults(func=compose.run)
+
+
+def _voices(_args: argparse.Namespace) -> str | None:
+    load_dotenv()
+    return list_voices() or None
 
 
 def _add_lesson_commands(add_parser: Callable[..., argparse.ArgumentParser]) -> None:

@@ -187,10 +187,7 @@ def run(args: argparse.Namespace) -> str:
     """Harvest a candidates CSV into the banks, then lint what it wrote."""
     setup_logging()
     candidates = Path(args.candidates) if args.candidates else VOCAB_PAIRS_CSV
-    try:
-        result = harvest(candidates)
-    except (FileNotFoundError, ValueError) as exc:
-        sys.exit(f"Error: {exc}")
+    result = harvest(candidates)
 
     # Lint every bank that received rows, not just the default one.
     reports: list[str] = []

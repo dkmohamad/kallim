@@ -1,6 +1,6 @@
 """Shared fixtures: a small bank and an Anki collection whose cards sit in it.
 
-Both ``anki_progress`` and the ``shadow`` Anki source read the same collection,
+Both ``anki_progress`` and ``compose --anki`` read the same collection,
 so the fixture lives once here rather than in each test module.
 """
 

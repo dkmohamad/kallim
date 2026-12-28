@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AudioCache",
-    "Codec",
     "ensure_cached",
     "needs_synth",
 ]
@@ -62,17 +61,24 @@ class AudioCache(MutableMapping[str, PlayableAudio]):
     step. Iterating yields the cached keys (file stems), so prune is
     ``set(cache) - live_keys``. The mp3 ``Codec`` is built lazily on first
     read/write, so a delete-only pass (prune) never loads pydub.
+
+    A clip already in one of the ``others`` is used, replaced or deleted where it is,
+    so that it is never paid for twice. They aren't iterated.
     """
 
-    def __init__(self, audio_dir: Path = AUDIO_DIR) -> None:
+    def __init__(self, audio_dir: Path = AUDIO_DIR, *others: Path) -> None:
         self._dir = audio_dir
+        self._others = others
 
     @cached_property
     def _codec(self) -> Codec:
         return Codec()
 
     def path(self, key: str) -> Path:
-        return self._dir / f"{key}.mp3"
+        """Where the clip is, or where a new one goes."""
+        name = f"{key}.mp3"
+        found = (folder / name for folder in (self._dir, *self._others))
+        return next((path for path in found if path.exists()), self._dir / name)
 
     def file(self, key: str) -> Path:
         """The cached audio file for ``key``; KeyError when it has no audio."""

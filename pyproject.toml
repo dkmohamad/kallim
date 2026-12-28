@@ -41,10 +41,11 @@ select = ["E501", "PLC0415", "T20"]
 # decode cached clips.
 "src/kallim/audio.py" = ["PLC0415"]
 "src/kallim/cache.py" = ["PLC0415"]
-# script.py renders a clean transcript to audio, so it lazy-imports pydub for
-# the same reason: `kallim script` without --render is a pure parse-and-cost
+# script.py and speak.py render a text to audio, so they lazy-import pydub for
+# the same reason: either one without --render is a pure parse-and-cost
 # pass and must not pay to load it.
 "src/kallim/script.py" = ["PLC0415"]
+"src/kallim/speak.py" = ["PLC0415"]
 # cli.py is the single place user-facing output is printed; everything else
 # returns strings for it to print. This is the only sanctioned print() site.
 "src/kallim/cli.py" = ["T20"]

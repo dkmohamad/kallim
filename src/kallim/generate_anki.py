@@ -7,10 +7,13 @@ import logging
 from pathlib import Path
 
 import genanki
+from dotenv import load_dotenv
 
-from .audio import make_synthesiser
+from . import plan
+from .audio import get_quota, make_synthesiser
 from .cache import AudioCache, ensure_cached
-from .command import dry_run_report, scoped_chunks
+from .chunks import Chunks
+from .config import AUDIO_DIR, SCRIPT_AUDIO_DIR
 from .model import Chunk, Utterance
 from .utils import make_run_dir, setup_logging
 
@@ -78,17 +81,25 @@ def run(args: argparse.Namespace) -> str | None:
     Returns the dry-run report to print in ``--dry-run`` mode; otherwise writes
     the .apkg and returns None (progress goes through the logger).
     """
-    chunks = scoped_chunks(args)
+    load_dotenv()
+    chunks = Chunks.load(Path(args.input)).section(args.section)
+    cache = AudioCache(AUDIO_DIR, SCRIPT_AUDIO_DIR)
 
     if args.dry_run:
-        return dry_run_report("anki", args, chunks, audio_enabled=not args.no_audio)
+        return plan.render(
+            section=args.section,
+            force=args.force,
+            chunks=chunks,
+            cache=cache,
+            quota=None if args.no_audio else get_quota(),
+            audio_enabled=not args.no_audio,
+        )
 
     run_dir = make_run_dir()
     setup_logging(run_dir)
 
     output = Path(args.output) if args.output else run_dir / "kallim_arabic.apkg"
     synth = None if args.no_audio else make_synthesiser()
-    cache = AudioCache()
 
     model = make_model()
     deck = genanki.Deck(DECK_ID, "Kallim Arabic")

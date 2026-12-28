@@ -4,7 +4,7 @@ The transcript is the one ``clean-transcript`` writes, to the layout in
 ``rubrics/transcript.md``: sections of sentences, each with its English beneath.
 The MP3 goes beside it, and the transcript is what you read while you listen.
 
-Two things make it different from ``generate``, which renders the chunk banks:
+Two things make it different from ``speak``, which reads out all of a text:
 
 - **Two voices in one dialect.** Both people speak MSA, so ``Register`` cannot
   tell them apart. A ``Speaker`` selects the voice instead, which is why the
@@ -27,8 +27,7 @@ from dotenv import load_dotenv
 from .audio import ElevenLabsSynthesiser, Quota, get_quota, make_client, voice_map
 from .cache import AudioCache, needs_synth
 from .config import SCRIPT_AUDIO_DIR, TTS_MODEL_ID
-from .model import PlayableAudio, Speaker, Synthesiser
-from .utils import content_hash
+from .model import PlayableAudio, Speaker, Synthesiser, audio_key
 
 if TYPE_CHECKING:
     from pydub import AudioSegment
@@ -91,7 +90,7 @@ class Line:
     @property
     def key(self) -> str:
         """Content hash identifying this line's audio, from what is said."""
-        return content_hash(f"{self.speaker}\n{self.spoken}")
+        return audio_key(self.speaker, self.spoken)
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,176 +1,170 @@
-"""The shadowing transcript: one layout, read and written in one place.
+"""A text to read aloud: which voice says each line, and the silence before it.
 
-Every shadowing output — a bank topic from ``generate`` or ``shadow``, and
-reading material from ``shadow`` — has its transcript in this layout, so one
-reading habit carries across all of them::
+The text decides everything that is heard, in the order it is written:
 
-    # Title
+- A line whose first letter is Arabic is said in the MSA voice, and one whose first
+  letter is Latin in the English voice. The label, if there is one, doesn't count.
+- A label at the start of a line (``ديفيد:``, ``Iraqi:``) gives its Arabic, and the
+  Arabic after it, another voice, until another label or two blank lines.
+  ``English:`` is for its own line only.
+- A line with no letters, such as a year, is said in the voice of the line before it.
+- Each blank line is a silence.
 
-    ## Section
-
-    1. English line
-       Arabic line
-
-Numbering runs on across sections, English first because that is the order
-you hear it. The Arabic is indented with a tab, which Notion reads as the list
-item's child, so the text pastes into a page unchanged; any indent parses.
-
-The same text is the render input for reading material (written by the
-``shadow`` skill, approved, then parsed here) and the page published to Notion,
-so what you approve is exactly what is voiced and what you read.
+Nothing else is required of a text, and no words in it are left unsaid but its labels.
+A line with no letter or number in it is a blank line.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Sequence
+import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING
 
-from .model import Chunk, Register, Utterance
+from .model import Register, Speaker, audio_key
+from .utils import normalize_arabic
 
-if TYPE_CHECKING:
-    from .chunks import Section
+__all__ = ["LABELS", "Line", "Transcript"]
 
-__all__ = ["Pair", "Transcript", "TranscriptSection"]
+type Voice = Register | Speaker
 
-_TITLE = re.compile(r"^#\s+(?P<text>.+)$")
-_SECTION = re.compile(r"^##\s+(?P<text>.+)$")
-_ITEM = re.compile(r"^\d+\.\s+(?P<text>.+)$")
+# What a line can start with, before a colon, to say whose voice it is in.
+LABELS: dict[str, Voice] = {
+    **{speaker.label: speaker for speaker in Speaker},
+    "Iraqi": Register.IRAQI,
+    "Egyptian": Register.EGYPTIAN,
+    "MSA": Register.MSA,
+    "English": Register.ENGLISH,
+}
+
+# By the label without its vowels, so that one written with fewer is still known.
+_VOICES = {normalize_arabic(label).casefold(): voice for label, voice in LABELS.items()}
+
+_NAMES = {normalize_arabic(speaker.label) for speaker in Speaker}
+
+_LABEL = re.compile(r"(?P<label>[^:]+?)\s*:\s*(?P<text>.*)")
+_VOWELS = re.compile(r"[ً-ْ]")
 _ARABIC_LETTER = re.compile(r"[ء-ي]")
-# Western and Arabic-Indic digits. The voice misreads both, so a number in the
-# Arabic must be written as words (DESIGN.md, "Rules for Arabic content").
-_DIGIT = re.compile(r"[0-9٠-٩]")
+
+# This many blank lines end a turn, so a heading isn't said by the last speaker.
+_TURN_ENDS = 2
 
 
 @dataclass(frozen=True, slots=True)
-class Pair:
-    """One shadowing line: the English you hear first, then the Arabic."""
+class Line:
+    """One line to say. Satisfies ``Speech``."""
 
-    english: Utterance
-    arabic: Utterance
+    voice: Voice
+    text: str
+    blanks: int = 0
+    """How many blank lines come before it."""
 
     @property
-    def utterances(self) -> tuple[Utterance, Utterance]:
-        """English then Arabic — the order they are voiced in."""
-        return (self.english, self.arabic)
+    def spoken(self) -> str:
+        """The whole line: nothing in it is left unsaid."""
+        return self.text
 
-    @classmethod
-    def of(cls, chunk: Chunk) -> Pair:
-        """The pair a bank chunk shadows as."""
-        return cls(chunk.english, chunk.arabic)
-
-
-@dataclass(frozen=True, slots=True)
-class TranscriptSection:
-    """A run of pairs under one heading; ``title`` is None for an untitled run."""
-
-    title: str | None
-    pairs: Sequence[Pair]
+    @property
+    def key(self) -> str:
+        """The name of this line's clip, which is the bank's if it is also a chunk."""
+        return audio_key(self.voice, self.text)
 
 
 @dataclass(frozen=True, slots=True)
 class Transcript:
-    """A titled, sectioned list of shadowing pairs."""
+    """A text's lines, in the order they are said."""
 
-    title: str
-    sections: Sequence[TranscriptSection]
-
-    @property
-    def pairs(self) -> Iterator[Pair]:
-        """Every pair, in order."""
-        return (pair for section in self.sections for pair in section.pairs)
+    lines: Sequence[Line]
 
     @classmethod
-    def of_chunks(cls, title: str, chunks: Iterable[Chunk]) -> Transcript:
-        """A one-section transcript of bank chunks, in bank order."""
-        return cls(title, [TranscriptSection(None, [Pair.of(c) for c in chunks])])
-
-    @classmethod
-    def of_sections(cls, title: str, sections: Iterable[Section]) -> Transcript:
-        """A transcript of bank sections, each under its own heading, in order."""
-        return cls(
-            title,
-            [
-                TranscriptSection(s.title, [Pair.of(c) for c in s.chunks])
-                for s in sections
-            ],
-        )
-
-    @classmethod
-    def parse(cls, path: Path, register: Register = Register.MSA) -> Transcript:
-        """Read a transcript written in the layout above.
-
-        Strict on purpose: this text is about to be paid for and voiced, so a
-        line that does not fit the layout is an error, not something to skip.
+    def parse(cls, text: str) -> Transcript:
+        """Read a text.
 
         Raises:
-            ValueError: Naming the line, for a missing title, an unexpected
-                line, a numbered line with no Arabic beneath it, English and
-                Arabic the wrong way round, a digit in the Arabic, or no pairs.
+            ValueError: If there is nothing to say, or if a text with labels has one
+                that isn't known, which would otherwise be read out. In a text with
+                no known label, a colon is just a colon.
         """
-        title: str | None = None
-        sections: list[TranscriptSection] = []
-        heading: str | None = None
-        pairs: list[Pair] = []
-        english: tuple[int, str] | None = None
-
-        def close_section() -> None:
-            if pairs:
-                sections.append(TranscriptSection(heading, list(pairs)))
-                pairs.clear()
-
-        for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            line = raw.rstrip()
-            if not line.strip():
+        written = [_visible(line) for line in text.splitlines()]
+        has_labels = any(_label(line) for line in written)
+        turn: Voice = Register.MSA
+        lines: list[Line] = []
+        blanks = 0
+        for line in written:
+            if not any(map(str.isalnum, line)):
+                blanks += 1
                 continue
-            if english is not None:
-                if not raw[:1].isspace():
-                    raise ValueError(f"line {english[0]}: no Arabic line beneath it")
-                pairs.append(_pair(english, (n, line.strip()), register))
-                english = None
-                continue
-            if title is None:
-                if not (m := _TITLE.match(line)):
-                    raise ValueError(f"line {n}: expected a '# Title' first")
-                title = m["text"].strip()
-            elif m := _SECTION.match(line):
-                close_section()
-                heading = m["text"].strip()
-            elif m := _ITEM.match(line):
-                english = (n, m["text"].strip())
+            if blanks >= _TURN_ENDS:
+                turn = Register.MSA
+            label = _label(line)
+            if has_labels and not label:
+                _refuse_unknown_label(line)
+            voice, said = label or (None, line)
+            if not said:
+                raise ValueError(f"nothing to say after the label: {line!r}")
+            # An English label is for its own line: the turn is an Arabic voice.
+            if voice and voice != Register.ENGLISH:
+                turn = voice
+            english = _is_english(said)
+            if voice == Register.ENGLISH or english:
+                voice = Register.ENGLISH
+            elif english is None and not label and lines:
+                voice = lines[-1].voice
             else:
-                raise ValueError(f"line {n}: not part of the layout: {line.strip()!r}")
-
-        if english is not None:
-            raise ValueError(f"line {english[0]}: no Arabic line beneath it")
-        close_section()
-        if title is None or not sections:
-            raise ValueError(f"{path.name}: no title, or no numbered lines")
-        return cls(title, sections)
-
-    def render(self) -> str:
-        """The transcript as text, numbered on across sections."""
-        out = [f"# {self.title}"]
-        n = 0
-        for section in self.sections:
-            out.append("")
-            if section.title:
-                out += [f"## {section.title}", ""]
-            for pair in section.pairs:
-                n += 1
-                out += [f"{n}. {pair.english.text}", f"\t{pair.arabic.text}"]
-        return "\n".join(out) + "\n"
+                voice = turn
+            lines.append(Line(voice, said, blanks))
+            blanks = 0
+        if not lines:
+            raise ValueError("nothing to say")
+        return cls(lines)
 
 
-def _pair(
-    english: tuple[int, str], arabic: tuple[int, str], register: Register
-) -> Pair:
-    """Check one English/Arabic pair and build it."""
-    (en_line, en_text), (ar_line, ar_text) = english, arabic
-    if _ARABIC_LETTER.search(en_text) or not _ARABIC_LETTER.search(ar_text):
-        raise ValueError(f"line {en_line}: English first, then the Arabic beneath it")
-    if _DIGIT.search(ar_text):
-        raise ValueError(f"line {ar_line}: write numbers in the Arabic as words")
-    return Pair(Utterance(en_text, Register.ENGLISH), Utterance(ar_text, register))
+def _label(line: str) -> tuple[Voice, str] | None:
+    """The voice a line's label names and the words after it, if it has one."""
+    match = _LABEL.fullmatch(line)
+    voice = _VOICES.get(normalize_arabic(match["label"]).casefold()) if match else None
+    if match is None or voice is None:
+        return None
+    return voice, _visible(match["text"])
+
+
+def _visible(text: str) -> str:
+    """The text without the spaces and invisible marks an editor can leave around it."""
+    unseen = {c for c in text if c.isspace() or unicodedata.category(c) == "Cf"}
+    return text.strip("".join(unseen))
+
+
+def _refuse_unknown_label(line: str) -> None:
+    """Refuse a line that starts with an unknown label, or a name with no colon.
+
+    A label is written without all its vowels and a sentence with them, so Arabic
+    before a colon with a bare word in it is a label. So is English before a colon
+    with Arabic after it. A name is a label too, unless it ends in a vowel or
+    punctuation, as it would in a sentence.
+    """
+    match = _LABEL.fullmatch(line)
+    if match and (
+        any(
+            _ARABIC_LETTER.search(word) and not _VOWELS.search(word)
+            for word in match["label"].split()
+        )
+        or (_is_english(match["label"]) and _is_english(match["text"]) is False)
+    ):
+        known = ", ".join(LABELS)
+        raise ValueError(f"no voice for {match['label']!r}, only for {known}: {line!r}")
+    name = _visible(line.split()[0])
+    if normalize_arabic(name) in _NAMES and name[-1].isalpha():
+        raise ValueError(f"expected a colon after one speaker's name: {line!r}")
+
+
+def _is_english(text: str) -> bool | None:
+    """Whether the first letter that is Latin or Arabic is a Latin one.
+
+    None if there is neither, as in a number. Transliteration counts as Latin,
+    accents and all, and its ``ʿ`` as neither.
+    """
+    for letter in filter(str.isalpha, text):
+        script = unicodedata.name(letter, "").partition(" ")[0]
+        if script in ("LATIN", "ARABIC"):
+            return script == "LATIN"
+    return None

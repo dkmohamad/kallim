@@ -31,6 +31,7 @@ __all__ = [
     "TOPICS",
     "Utterance",
     "VocabEntry",
+    "audio_key",
     "spoken_text",
 ]
 
@@ -41,6 +42,14 @@ _NOTE = re.compile(r"\s*\(([^()]*)\)")
 # Grammar labels: true of the word, but not something to hear.
 _LABELS = frozenset({"n.", "v.", "adj.", "adv.", "prep.", "pl.", "coll.", "phrase"})
 _ARABIC_LETTER = re.compile(r"[\u0621-\u064A]")
+
+
+def audio_key(voice: str, spoken: str) -> str:
+    """The name of a clip: a hash of its voice and the words said.
+
+    Every clip already paid for is named this way, so changing it buys them all again.
+    """
+    return content_hash(f"{voice}\n{spoken}")
 
 
 def spoken_text(text: str) -> str:
@@ -100,9 +109,9 @@ class Speech(Protocol):
     """Anything sayable: some text, the voice to say it in, and its identity.
 
     What the synthesiser and the cache actually need, which is less than a whole
-    ``Utterance``. Two things satisfy it and they choose a voice differently: a
-    bank ``Utterance``, whose voice is its dialect ``Register``, and a script
-    line, whose voice is a ``Speaker`` because both people speak one dialect.
+    ``Utterance``. Its implementations choose a voice differently: a bank
+    ``Utterance`` has its dialect's ``Register``, a script line has a ``Speaker``
+    because both people speak one dialect, and a transcript line can have either.
     Depending on this rather than on ``Utterance`` is what lets a script reuse
     the TTS adapter and the cache without ``Register`` having to grow a member
     that is not a register.
@@ -153,20 +162,15 @@ class Register(StrEnum):
     MSA = "msa"
     IRAQI = "iraqi"
 
-    @property
-    def label(self) -> str:
-        """Full human-readable register name (for prompts and display)."""
-        return _REGISTER_LABELS[self]
-
 
 class Speaker(StrEnum):
     """Who is talking in a two-voice lesson conversation.
 
     A script is one dialect spoken by two people, so ``Register`` cannot tell
     the voices apart — teacher and student are both ``MSA``. This is the second
-    way of naming a voice, used only by ``script``; the chunk banks never build
-    one. The value is both the voice-map key and what enters the cache key, so
-    two speakers saying the same sentence cache separately.
+    way of naming a voice; the chunk banks never use it. The value is both the
+    voice-map key and what enters the cache key, so two speakers saying the same
+    sentence cache separately.
     """
 
     TEACHER = "teacher"
@@ -286,7 +290,7 @@ class Utterance:
         It hashes what is *said*, so editing a note the voice never says
         re-bills nothing, and text with no notes keys exactly as it always has.
         """
-        return content_hash(f"{self.register}\n{self.spoken}")
+        return audio_key(self.register, self.spoken)
 
 
 @dataclass(frozen=True, slots=True)
@@ -501,12 +505,3 @@ def _parse_register(register: str) -> Register:
         return Register(register)
     except ValueError:
         raise ValueError(f"unknown register {register!r}") from None
-
-
-# Full register names for prompts / display (read by ``Register.label``).
-_REGISTER_LABELS = {
-    Register.ENGLISH: "English",
-    Register.EGYPTIAN: "Egyptian Arabic dialect",
-    Register.MSA: "Modern Standard Arabic",
-    Register.IRAQI: "Iraqi Arabic dialect",
-}

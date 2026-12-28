@@ -1,12 +1,11 @@
-"""The ElevenLabs adapters, and playable-clip composition.
+"""The ElevenLabs adapters.
 
 ``ElevenLabsSynthesiser`` turns a line of ``Speech`` into playable audio
 (generation only, no I/O) and is the callable adapter for the model's
 ``Synthesiser`` port; ``make_synthesiser`` builds it and returns it for the
 caller to inject (e.g. into ``ensure_cached``). ``transcribe_recording`` goes
-the other way, from a recording to its words. ``stitch`` concatenates clips for
-the shadowing layout. (The audio cache and the mp3 codec live in
-``kallim.cache`` with the other persistence.)
+the other way, from a recording to its words. (The audio cache and
+the mp3 codec live in ``kallim.cache`` with the other persistence.)
 
 This module imports pydub/elevenlabs *lazily* (inside the functions that use
 them) so commands that don't make audio — lint, prune, --help — don't pay to
@@ -52,7 +51,6 @@ __all__ = [
     "list_voices",
     "make_client",
     "make_synthesiser",
-    "stitch",
     "transcribe_recording",
     "voice_map",
 ]
@@ -176,16 +174,16 @@ class ElevenLabsSynthesiser:
         return segment.apply_gain(target_dbfs - segment.dBFS)
 
 
-def voice_map(voices: type[StrEnum]) -> dict[str, str]:
-    """The voice id for every member of a voice enum, read from the environment.
+def voice_map(voices: Iterable[StrEnum]) -> dict[str, str]:
+    """The voice id for each of some voices, read from the environment.
 
-    Each member is looked up as ``ELEVENLABS_VOICE_<MEMBER>`` — so ``Register``
-    gives the bank voices and ``Speaker`` the script ones, on one convention.
+    Each is looked up as ``ELEVENLABS_VOICE_<MEMBER>`` — so a
+    ``Register`` and a ``Speaker`` are set on one convention.
     Voice ids are account-specific credentials-adjacent config, so they live in
     .env beside the API key rather than in a committed file.
 
     Raises:
-        ValueError: If any member has no voice set, naming every missing one.
+        ValueError: If any of them has no voice set, naming every missing one.
             Checked up front: discovering it mid-run means a half-synthesised
             batch that has already been billed.
     """
@@ -235,14 +233,3 @@ def transcribe_recording(client: ElevenLabs, recording: Path) -> Sequence[Spoken
     if not isinstance(response, SpeechToTextChunkResponseModel):
         raise TypeError(f"expected one transcript, got {type(response).__name__}")
     return response.words
-
-
-def stitch(clips: Iterable[PlayableAudio], pause_ms: int) -> PlayableAudio:
-    """Concatenate clips with a pause after each (the shadowing layout)."""
-    from pydub import AudioSegment
-
-    section = cast(PlayableAudio, AudioSegment.empty())
-    pause = cast(PlayableAudio, AudioSegment.silent(duration=pause_ms))
-    for clip in clips:
-        section = section + clip + pause
-    return section

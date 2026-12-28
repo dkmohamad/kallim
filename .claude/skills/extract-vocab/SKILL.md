@@ -6,7 +6,7 @@ description: >-
   agent plus the deterministic `kallim harvest` command. Vocab only: it does not
   produce audio. For vocab from a lesson's corrections, use
   `distil-lesson` instead, which reads the raw transcript. For
-  English-then-Arabic audio to shadow, use `shadow`.
+  audio of a text, use `kallim speak`.
 user-invocable: true
 argument-hint: "<clean transcript path | recording title|date|url> | scratchpad | <file path>"
 allowed-tools:

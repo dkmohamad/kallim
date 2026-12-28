@@ -28,7 +28,7 @@ notes in Drive/Docs/GitHub, recordings. No single source of truth. This is a
 |-------------|-----------------------------------------|------------------------------------|
 | **Capture** | Scrappy inbox. Frictionless dumping.     | Notion page, Doc, voice note, etc. |
 | **Store**   | Structured single source of truth.      | `chunks.csv` (version-controlled)  |
-| **Study**   | Downstream [render targets](#render-targets). Disposable. | Shadowing MP3s, lesson transcripts, lesson conversations, Anki deck |
+| **Study**   | Downstream [render targets](#render-targets). Disposable. | Spoken texts, lesson transcripts, lesson conversations, Anki deck |
 
 Trying to make one system do all three is what felt unwieldy.
 
@@ -165,10 +165,9 @@ short vowel to articulate and tends to draw out delivery relative to bare script
 The SDK does expose `VoiceSettings.speed`, so this is a one-line change if it is
 ever wanted — **but read the cache warning below first.**
 
-> **The cache can't see synthesis parameters.** `Utterance.key` is
-> `content_hash(register + text)`, and a script `Line`'s key is
-> `content_hash(speaker + text)`. Neither covers the model, the output format or
-> any voice setting. So changing the speed, swapping a voice id in `.env`, or
+> **The cache can't see synthesis parameters.** A clip's name
+> (`audio_key` in [src/kallim/model.py](src/kallim/model.py)) covers its voice and its
+> words, but not the model, the output format or any voice setting. So changing the speed, swapping a voice id in `.env`, or
 > moving to another model leaves every cached clip in place and silently wrong:
 > the text didn't change, so nothing regenerates. Fixing that means `--force`
 > and paying for the whole bank again — about 75,000 credits across both banks.
@@ -184,20 +183,22 @@ ever wanted — **but read the cache warning below first.**
 
 Audio is a **derived artefact**, not stored in the CSV. Each spoken side is
 cached by the hash of its voice key and text: `audio/<content-hash>.mp3` for the
-banks, `audio-scripts/<content-hash>.mp3` for lesson conversations. A present
+banks, `audio-scripts/<content-hash>.mp3` for the new
+ones `speak` and `script` make. A present
 file is correct by construction, so a missing one is simply synthesised again,
-and only text that changed is ever re-billed. Shadowing audio and Anki resolve
-the same chunk to the same clips.
+and only text that changed is ever re-billed. `speak` and
+`anki` each look in both, so a chunk is paid for once whichever comes first.
 
 ### What the voice says
 
-A line's text is what you read; the voice says its *spoken* form
+`kallim speak` says a text exactly as it is written. A chunk also has notes for its
+reader: its text is what you read, and the voice says its *spoken* form
 (`spoken_text` in [src/kallim/model.py](src/kallim/model.py)). A bracketed note is
 left unsaid when it is for the reader: a memory aid such as `(lit. every year
 may you be well)`, a note holding Arabic, or grammar labels such as `(n.)` or
 `(adj.)`. A note that changes which Arabic is right is said, because the prompt
 needs it: `(female)`, `(f.)`, `(reply)`, `(two)`. A mixed note keeps only its
-cues. Transcripts and Anki cards always show the full text.
+cues. Anki cards always show the full text, and `compose` writes the spoken form.
 
 The cache key hashes the spoken form, so editing an unsaid note re-bills
 nothing, and a line with no notes keys exactly as it would without this rule.
@@ -212,45 +213,31 @@ nothing, and a line with no notes keys exactly as it would without this rule.
 
 - **No retry.** Any API failure other than a refusal stops the run
   ([src/kallim/audio.py](src/kallim/audio.py)).
-- **Shadowing audio and Anki skip a content-policy refusal** and log the clip as
-  blocked, so one refused line never sinks a whole section. Everything those runs
-  log goes to `generate.log` in the run directory; check it after a render.
-- **A lesson conversation stops on a refusal instead**, because a skipped line
-  would leave a silent hole mid-dialogue. `kallim script` writes no log file.
+- **Anki skips a content-policy refusal** and logs the clip as blocked, so one refused
+  chunk never sinks a whole deck. The log is `generate.log` in the run directory.
+- **`speak` and `script` stop on a refusal instead**, because a track with a line
+  missing is no longer its text. Neither writes a log file.
 
 ---
 
 ## Render targets
 
-Shadowing audio and Anki render the chunk bank. Shadowing audio also renders
-reading material from an approved transcript. Lesson transcripts come from a lesson
-recording instead, and lesson conversations are those transcripts voiced.
+### 1. Spoken texts (`kallim speak`)
 
-### 1. Shadowing audio (`kallim shadow`, `kallim generate`)
+A text read aloud, line by line, in the voices and with the silences the text gives it
+([what a text sounds like](README.md#what-a-text-sounds-like)).
 
-English → pause (you produce) → Arabic (confirms) → pause, line by line.
-Recall-then-confirm; overlay your voice onto the Arabic as it is internalised.
-Active production, i+0 by design. This is the only thing "shadowing" means in
-kallim.
-
-- **One source at a time:** `kallim shadow` renders either an approved
-  reading-material transcript (`<slug>-transcript.md`, written by the
-  [shadow](.claude/skills/shadow/SKILL.md) skill from a YouTube or podcast
-  transcript or any text) or one bank topic (`--topic`). Dry run unless
-  `--render`, like `script`. Output: `output/<run>/<slug>.mp3` and `<slug>.md`.
-- **The whole bank:** `kallim generate` renders every topic, one MP3 per topic
-  and register, named `<nn>_<topic>_<register>`.
-- **One transcript layout** for both ([src/kallim/transcript.py](src/kallim/transcript.py)):
-  a `#` title, `##` sections, numbered pairs, English then Arabic. For reading
-  material the same text is the render input, the approved page and the Notion
-  page, so what you approve is what is voiced and what you read. The parser is
-  strict and refuses, naming the line, a digit in the Arabic or a pair the
-  wrong way round.
-- **Caches:** bank clips live in `audio/`. Reading-material clips are in no
-  bank, so they live in `audio-shadow/`, which `prune` never walks.
-- `--pause` sets one gap after each side (2.5 s for `shadow`, 2.0 s for
-  `generate`). A line the voice provider refuses is left out whole, English and
-  Arabic together, and reported.
+- **The text decides everything.** No option changes what is heard. `speak` doesn't know
+  whether a text is an article, a dialogue or something to practise with, so a new use
+  is a new text and needs no new code.
+- **It doesn't judge the text.** Whether the Arabic is right, and written so that a
+  voice reads it properly, is settled before it gets here. It refuses only what it
+  can't say: an empty text, a label it can't place, a line too long for one request, a
+  voice that isn't set, or a cost the credits won't cover, if the balance can be read.
+  All of that is checked before anything is spent. A refused line or a failed call can
+  still stop it part-way; the clips already made are kept.
+- **`kallim compose` writes chunks out as a text**: a topic, or what is being learned
+  in Anki. English, time to say it, Arabic, time to say it again.
 
 ### 2. Anki cards with audio (`kallim anki`)
 
@@ -287,7 +274,7 @@ speak along with rather than drill.
 ### 4. Lesson transcripts (`clean-transcript`)
 
 A recorded lesson as one flowing conversation in Arabic and English, to read and
-shadow, written to [the transcript rubric](rubrics/transcript.md). The raw
+listen to, written to [the transcript rubric](rubrics/transcript.md). The raw
 transcript stays beside it as the record.
 
 ### 5. Podcast-style CI (future)
@@ -306,10 +293,10 @@ flowchart TB
   src --> bank["chunks.csv"]
   src --> clean["Lesson transcript (clean-transcript)"]
   src --> bank2["Vocab from corrections (distil-lesson)"]
-  src --> csv["Reading-material CSV (shadow)"]
-  bank --> shadow1["Shadowing audio"]
+  src --> text["Any text"]
+  bank -->|compose| text
   bank --> anki["Anki cards"]
-  csv --> shadow2["Shadowing audio"]
+  text -->|speak| mp3["Spoken text"]
   clean --> conv["Lesson conversation"]
   bank2 --> bank
 ```
@@ -367,13 +354,12 @@ kallim/
 │       ├── model.py         # domain types: Utterance, Chunk, Speaker, Speech, TOPICS
 │       ├── chunks.py        # the chunks.csv loader and the Chunks collection
 │       ├── config.py        # paths and constants
-│       ├── command.py       # what generate and anki share: scoping, dry runs
 │       ├── cache.py         # content-addressed audio cache + mp3 codec
 │       ├── anki_progress.py # which bank chunks are being learned in Anki
-│       ├── audio.py         # ElevenLabs adapters, quota, stitching
-│       ├── shadow.py        # shadowing audio from one transcript or topic
-│       ├── transcript.py    # the one shadowing transcript layout
-│       ├── generate.py      # shadowing audio for every topic
+│       ├── audio.py         # ElevenLabs adapters and quota
+│       ├── transcript.py    # a text to read aloud: its lines, voices and silences
+│       ├── speak.py         # any text -> MP3
+│       ├── compose.py       # chunks -> a text to speak
 │       ├── generate_anki.py # Anki deck
 │       ├── script.py        # clean transcript -> two-voice conversation MP3
 │       ├── transcribe.py    # lesson recording -> MP3 and raw transcript
@@ -390,8 +376,7 @@ kallim/
 ├── rubrics/             # what a clean transcript and a good chunk look like
 ├── .claude/             # skills and the review agents that apply the rubrics
 ├── audio/               # cached bank clips (content-addressed; prune walks this)
-├── audio-scripts/       # cached conversation clips (prune never walks this)
-├── audio-shadow/        # cached reading-material clips (prune never walks this)
+├── audio-scripts/       # cached clips of any other text (prune never walks this)
 ├── transcripts/         # lesson transcripts (gitignored: private)
 ├── scratch/             # working files (gitignored)
 └── output/              # one flat timestamped dir per run (gitignored)
@@ -401,7 +386,7 @@ kallim/
 
 ## Scope discipline
 
-Four outputs (lesson transcripts, shadowing audio, lesson conversations and an
+Four outputs (lesson transcripts, spoken texts, lesson conversations and an
 Anki deck) and one six-column bank. A new output, or a new column, needs a month of daily use
 of these first; anything else is the avoidance trap. The product idea stays
 parked until it works for Dave.

@@ -1,4 +1,4 @@
-"""Kallim — dry-run report: what a generate/anki run *would* synthesize + cost.
+"""Kallim — dry-run report: what an anki run *would* synthesize + cost.
 
 Read-only, mirrors ``prune``'s dry-run-by-default shape. Given the loaded chunks
 and the audio cache, it works out which utterances are cache misses (or all of
@@ -18,7 +18,7 @@ from .chunks import Chunks, Section
 from .config import TTS_MODEL_ID
 from .model import Utterance
 
-__all__ = ["SectionPlan", "SynthPlan", "plan_synthesis", "quota_lines", "render"]
+__all__ = ["SectionPlan", "SynthPlan", "plan_synthesis", "render"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +37,7 @@ class SectionPlan:
 
 @dataclass(frozen=True, slots=True)
 class SynthPlan:
-    """What a (non-dry) generate/anki run would synthesise, and its cost."""
+    """What a (non-dry) anki run would synthesise, and its cost."""
 
     total_utterances: int
     to_synth: list[Utterance]
@@ -91,7 +91,6 @@ def plan_synthesis(chunks: Chunks, cache: AudioCache, *, force: bool) -> SynthPl
 
 def render(
     *,
-    command: str,
     section: str | None,
     force: bool,
     chunks: Chunks,
@@ -99,15 +98,14 @@ def render(
     quota: Quota | None,
     audio_enabled: bool = True,
 ) -> str:
-    """Render the dry-run report for a ``generate``/``anki`` invocation.
+    """Render the dry-run report for an ``anki`` invocation.
 
     Returns the text to print; the caller (the CLI) does the printing.
     """
     scope = section or "all"
     footer = "\nNothing was generated. Drop --dry-run to run for real."
     parts = [
-        f"Dry run — kallim {command}  "
-        f"(section: {scope}, force: {'yes' if force else 'no'})"
+        f"Dry run — kallim anki  (section: {scope}, force: {'yes' if force else 'no'})"
     ]
 
     if not audio_enabled:
@@ -125,7 +123,7 @@ def render(
         f"Characters:    {plan.chars:,}   "
         f"≈ {plan.chars:,} credits ({TTS_MODEL_ID}, 1 credit/char)",
     ]
-    parts += quota_lines(quota, plan.chars)
+    parts += _quota_lines(quota, plan.chars)
     parts.append("\nBy section (utterances → chars):")
     parts += [
         f"  {sec.label:<28} {sec.to_synth_count:>4} → {sec.chars:,}"
@@ -135,7 +133,7 @@ def render(
     return "\n".join(parts)
 
 
-def quota_lines(quota: Quota | None, needed: int) -> list[str]:
+def _quota_lines(quota: Quota | None, needed: int) -> list[str]:
     """The live-quota line (or an unavailable note), plus an over-quota warning."""
     if quota is None:
         return ["\nQuota: unavailable (offline / no API key)"]

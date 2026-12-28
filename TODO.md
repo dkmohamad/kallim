@@ -19,10 +19,11 @@ removes are all in README under *Output* and *Anki workflow*.
   default. Whether moving one to the shared drive stops that is not known. The lesson's
   MP3 is a separate file, so only the video is at risk.
 
-- **Add vocab to the daily task.** It stops at the conversation MP3. `distil-lesson`
-  finds candidates in the teacher's corrections. The words the teacher types in the
-  meeting chat are a second source, which nothing reads yet. To decide: whether Claude
-  may fix candidates itself until `chunk-review` passes them.
+- **Add vocab to the daily task**, in its own round once the pipeline's stages are
+  settled. The task stops at the conversation MP3. It would find vocab in the lesson and
+  leave the candidates in the lesson's folder. Nobody is there to approve them, so it adds
+  none to the chunk library: David reviews them in a session first. The words the teacher
+  types in the meeting chat are a second source, which nothing reads yet.
 
 - **Bring the past lessons in.** Their recordings are on David's computer or attached to
   their entries in the Notion Recordings database. Each needs a dated folder in the
@@ -39,11 +40,10 @@ removes are all in README under *Output* and *Anki workflow*.
 
 - **Move the remaining skills off Notion.** Lessons are kept in lesson storage
   (`LessonStorage` in [src/kallim/lesson.py](src/kallim/lesson.py)), and Notion is only for freeform
-  notes. Three skills still depend on it, and the README describes them as they
+  notes. Two skills still depend on it, and the README describes them as they
   are, so each change updates both:
   - `distil-lesson` still finds past lessons in the Recordings database. A file
     path already works.
-  - `shadow` publishes its transcript as a Notion page. It belongs beside its MP3.
   - `extract-vocab` finds lessons in the Recordings database, and reads the
     Scratchpad and its gap queue. A file path already works for a lesson.
 
@@ -62,7 +62,7 @@ removes are all in README under *Output* and *Anki workflow*.
   9 Nov 2026 from the workspace session that made the policy public.
 
 - **Lazy-dispatch in `cli.py`.** `pydub` and `elevenlabs` are already fully
-  deferred (`audio.py`, `cache.py`, `script.py` lazy-import them, `PLC0415`
+  deferred (`audio.py`, `cache.py`, `script.py`, `speak.py` lazy-import them, `PLC0415`
   per-file-ignored for exactly that). What remains is `cli.py` importing every
   command module at the top, so any command transitively loads `genanki` via
   `generate_anki.py`: `kallim lint` ≈ 0.46 s against ≈ 0.03 s for the `lint`
@@ -75,10 +75,6 @@ removes are all in README under *Output* and *Anki workflow*.
   transcript's unvowelled words, whose timings `transcribe` receives but doesn't
   keep. That's new infrastructure rather than a refactor. Revisit only if the
   whole-file approach proves insufficient.
-- **Incremental output and Drive sync.** Every `kallim generate` writes a new
-  timestamped `output/` directory even when one section changed, and getting it
-  onto a phone is a manual full-folder copy. Wanted: rebuild only the sections
-  whose chunks changed, and sync with `rsync`/rclone so only changed files move.
 
 ## Backlog
 

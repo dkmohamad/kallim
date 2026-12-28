@@ -11,13 +11,13 @@ __all__ = [
     "PROJECT_ROOT",
     "SCRATCH_DIR",
     "SCRIPT_AUDIO_DIR",
-    "SHADOW_AUDIO_DIR",
     "STT_LANGUAGE",
     "STT_MAX_SPEAKERS",
     "STT_MODEL_ID",
     "STT_SECONDARY_LANGUAGES",
     "STT_TIMEOUT_SECONDS",
     "TRANSCRIPTS_DIR",
+    "TTS_MAX_CHARS",
     "TTS_MODEL_ID",
     "VOCAB_PAIRS_CSV",
     "anki_collection",
@@ -28,6 +28,10 @@ __all__ = [
 # both the synthesis call (audio._tts) and the dry-run cost claim (plan), so it
 # lives here once rather than as a literal in each.
 TTS_MODEL_ID = "eleven_multilingual_v2"
+
+# The most this model takes in one request, so the longest line that can be said.
+# https://elevenlabs.io/docs/overview/models
+TTS_MAX_CHARS = 10_000
 
 # How a lesson recording is transcribed. Lessons are in Arabic with some English,
 # and ElevenLabs is more accurate on mixed speech when told both languages.
@@ -57,15 +61,11 @@ EGYPTIAN_CSV = PROJECT_ROOT / "egyptian.csv"
 # its audio look deletable.
 BANK_CSVS = (CHUNKS_CSV, EGYPTIAN_CSV)
 
-# Script audio is cached apart from the bank audio, and this is load-bearing:
-# ``prune`` deletes every file in AUDIO_DIR whose key no chunk produces, so a
-# script clip living there would be read as an orphan and deleted on the next
+# Clips of any text but a bank are kept apart from the bank audio, and this is
+# load-bearing: ``prune`` deletes every file in AUDIO_DIR whose key no chunk
+# produces, so they would be read as orphans and deleted on the next
 # ``prune --apply``. A separate directory is never walked by prune.
 SCRIPT_AUDIO_DIR = PROJECT_ROOT / "audio-scripts"
-
-# Reading-material shadowing clips, kept apart from AUDIO_DIR for the same
-# reason: their lines are in no bank, so prune would delete them all.
-SHADOW_AUDIO_DIR = PROJECT_ROOT / "audio-shadow"
 
 # Where an extraction skill drops its candidates. `kallim harvest` reads this,
 # dedups, ids and validates, and appends straight into a bank — there is no

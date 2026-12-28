@@ -88,7 +88,6 @@ def test_section_narrows_by_topic_and_sections_group_by_topic_and_register() -> 
     sections = chunks.sections()
     labels = [s.label for s in sections]
     assert labels == ["greetings (egyptian)", "greetings (msa)"]
-    assert sections[0].slug(3) == "03_greetings_egyptian"
 
 
 def test_load_raises_when_the_csv_is_absent(tmp_path: Path) -> None:

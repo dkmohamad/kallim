@@ -1,17 +1,17 @@
 # Kallim
 
-Arabic learning toolkit. Turns authentic material — lesson recordings, notes,
-YouTube and podcast transcripts — into audio to listen to and shadow, Anki
+Arabic learning toolkit. Turns authentic material (lesson recordings, notes,
+YouTube and podcast transcripts) into audio to listen to and practise with, Anki
 cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 
 ## What do you want to do?
 
 | I want to… | Do | Get |
 |---|---|---|
-| Shadow something I'm reading (YouTube, podcast, a text) | `/shadow <notion url \| file \| pasted text>` | An English → pause → Arabic MP3, and its transcript as a Notion page |
-| Shadow a topic from my chunk library | `/shadow --topic <topic>` | The same, from the bank's rows on that topic |
-| Shadow what I'm learning in Anki | `/shadow --anki` | The same, from the cards in learning or a young review, refreshed in place on Drive |
-| Read, listen to and shadow a lesson as a clean conversation | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
+| Hear any text read aloud | `uv run kallim speak <file> --render` | An MP3 of exactly what is written, beside it |
+| Practise a topic from my chunk library | `uv run kallim compose --topic <topic>`, then `uv run kallim speak <its text> --render` | English, time to say it, then the Arabic, chunk by chunk |
+| Practise what I'm learning in Anki | `uv run kallim compose --anki`, then `uv run kallim speak <its text> --render` | The same, from the cards in learning or a young review |
+| Read and listen to a lesson as a clean conversation | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
 | Clean a raw transcript I already have | `/clean-transcript <file>` | The same clean transcript, beside the raw one |
 | Listen to a clean transcript | `uv run kallim script <file> --render` | The two-voice MP3, beside it |
 | Mine a lesson's corrections for vocab | `/distil-lesson <raw transcript>` | New rows in `chunks.csv`, uncommitted, for you to review |
@@ -41,17 +41,31 @@ A folder is skipped, and the task's report says why, if it has no date, a
 files, a Google Doc in place of one, or two recordings and nothing made from them
 yet.
 
-Two words mean one thing each here:
+## What a text sounds like
 
-- **Shadowing** is English, a pause, then Arabic, line by line. You say the
-  Arabic in the pause, then hear it confirmed.
-- **A lesson conversation** is Arabic only, in two voices, at conversation
-  pace, to listen to and speak along with.
+`kallim speak` reads every line of a plain text file, in order. The text decides
+everything you hear:
 
-Shadowing and lesson-conversation audio comes with a transcript, so you read
-along while you listen: in Notion from `/shadow`, and beside the MP3 from
-`generate` and `script`. The rules all of this Arabic follows are in
-[DESIGN.md](DESIGN.md#rules-for-arabic-content).
+| In the text | What you hear |
+|---|---|
+| A line whose first letter is Arabic | The Modern Standard Arabic voice |
+| A line whose first letter is Latin | The English voice |
+| A label at the start: `المعلِّمة:`, `ديفيد:`, `Iraqi:`, `Egyptian:`, `MSA:` or `English:` | That voice, for the Arabic on this line and after it, until another label or two blank lines. `English:` is for its own line only. The label isn't said |
+| A line with no letters, such as a year | The voice of the line before it |
+| Blank lines | 0.8 seconds of silence for each one. Lines with none between them get 0.8 too. A line with no letter or number, such as `---`, counts as blank |
+
+So to hear only the Arabic, take the English lines out. To practise saying something,
+put its English first and leave three blank lines after each line. In a text
+spaced like that, label every Arabic line that needs another voice than the Modern
+Standard Arabic one.
+
+A text with one of these labels is refused if another line looks like a mistyped one,
+which would be read out: an unvowelled Arabic word before a colon, English before a
+colon with Arabic after it, or a speaker's name with no colon, unless the name ends in
+a vowel mark or punctuation. In a text with none, a colon is just a colon.
+
+`speak` doesn't check the Arabic. Write numbers in words, because the voice misreads
+digits; the rest of the rules are in [DESIGN.md](DESIGN.md#rules-for-arabic-content).
 
 ## Prerequisites
 
@@ -73,19 +87,20 @@ What those hooks run, and why uv stays the toolchain, is in
 ## Commands
 
 ```bash
-# Shadowing audio, English → pause → Arabic (dry run unless --render)
-uv run kallim shadow scratch/baghdad-transcript.md   # an approved transcript
-uv run kallim shadow --topic dining --render         # one bank topic, for real
-uv run kallim shadow --anki                          # the cards being learned in Anki
+# Any text → an MP3 beside it, <name>-spoken.mp3 (dry run unless --render)
+uv run kallim speak article.txt
+uv run kallim speak article.txt --render
 
-# Every topic at once, one MP3 each (for a long listen)
-uv run kallim generate                        # every topic in chunks.csv
-uv run kallim generate --input egyptian.csv   # the other bank
-uv run kallim generate --pause 3.0            # gap after each side, in seconds
-uv run kallim generate --dry-run              # what it would cost; nothing spent
+# Chunks → a text to speak, in output/ (free)
+uv run kallim compose                         # every topic in chunks.csv, a text each
+uv run kallim compose --topic dining          # one topic
+uv run kallim compose --anki                  # the cards being learned in Anki
+uv run kallim compose --input egyptian.csv    # the other bank
 
-# Anki deck (same --input, --section and --dry-run)
+# Anki deck
 uv run kallim anki
+uv run kallim anki --section dining           # one topic
+uv run kallim anki --dry-run                  # what it would cost; nothing spent
 uv run kallim anki --no-audio                 # text-only cards, no API calls
 
 # A clean transcript → two-voice Arabic MP3 beside it (dry run unless --render)
@@ -115,32 +130,27 @@ lessons are private. It won't overwrite an existing transcript: use `--output`
 for another recording with the same name, or `--force` to pay again and replace
 it. `/clean-transcript` and `/distil-lesson` read that file.
 
-`--force` (on `generate`, `anki` and `script`) re-synthesises everything and
+`--force` (on `speak`, `anki` and `script`) re-synthesises everything and
 bills it all again. It's almost never what you want: see
 [Output](#output) for when the cache is wrong.
 
 ## Output
 
-Each `generate`, `anki` or `shadow` run creates one timestamped directory under `output/`, flat:
+Each `compose` or `anki` run creates one timestamped directory under `output/`, flat:
 
 ```text
 output/
 └── 20260603_141523/
-    ├── 01_greetings_msa.mp3     # shadowing audio: <nn>_<topic>_<register>
-    ├── 01_greetings_msa.md      # its transcript, English then Arabic
-    ├── 02_smalltalk_msa.mp3
-    ├── 02_smalltalk_msa.md
-    ├── kallim_arabic.apkg
-    └── generate.log
+    ├── greetings.txt            # a topic, ready for kallim speak
+    └── smalltalk.txt
 ```
 
-A `shadow` run writes `<slug>.mp3` and `<slug>.md`, named after its source.
-`script` writes `<transcript>-conversation.mp3` beside the transcript instead. Every shadowing
-transcript has one layout: numbered pairs, English then Arabic, under `##`
-sections.
+`anki` puts `kallim_arabic.apkg` and `generate.log` in a directory of its own.
+
+`speak` and `script` write their MP3 beside the text instead.
 
 Clip audio is **content-addressed**: each side of a chunk is cached in `audio/`
-as `<content-hash>.mp3`, the hash of its voice and text. A present file is
+(or `audio-scripts/`, if `speak` said it first) as `<content-hash>.mp3`, the hash of its voice and text. A present file is
 therefore correct by construction. Editing a chunk's English or Arabic changes
 the hash, so the next run synthesises only the changed side and leaves the old
 file behind; identical text shares one file. The hash doesn't cover the voice
@@ -153,7 +163,7 @@ or `(n.)`, are shown but not said; cues such as `(female)` are said.
 [DESIGN.md](DESIGN.md#what-the-voice-says) has the rule.
 
 Removing or editing a row leaves orphaned clips. `uv run kallim prune` lists
-them and `--apply` deletes them. Anki cards for deleted rows are **not** removed
+those in `audio/` and `--apply` deletes them. Anki cards for deleted rows are **not** removed
 this way; see [Removing vocabulary](#removing-vocabulary).
 
 ## Data model
@@ -201,12 +211,12 @@ It doesn't judge whether the topic is *right*; that's
 | `chunks.csv` | MSA. The live bank: drilled, rendered, added to. |
 | `egyptian.csv` | Egyptian, frozen. Kept for **reception** (songs, media, a future trip), not production. |
 
-`generate`, `anki` and `lint` default to `chunks.csv`; reach the frozen bank
+`compose`, `anki` and `lint` default to `chunks.csv`; reach the frozen bank
 with `--input egyptian.csv` (or as `lint`'s argument).
 
 `kallim prune` reads **both**, so freezing a bank never makes its audio look
-orphaned. Reading-material shadowing clips are in neither bank, so they are
-cached apart in `audio-shadow/`, which prune never walks.
+orphaned. Every new clip that `speak` or `script` makes is
+cached apart in `audio-scripts/`, which prune never walks.
 
 ## Adding vocabulary
 
@@ -224,7 +234,7 @@ you captured yourself. Nothing is synthesised, and there's one way in:
 4. **Review:** the rows are in `chunks.csv` **uncommitted**, so `git diff` is the
    review surface. `/review-chunks --new` puts the judgement agent over them;
    `git checkout chunks.csv` throws a bad batch away.
-5. **Commit** when the diff reads right, then `generate` or `anki` as needed.
+5. **Commit** when the diff reads right, then `anki` or `compose` as needed.
 
 [`/distil-lesson`](#claude-code-skills) feeds the same harvest from a recording's
 corrections.
@@ -253,7 +263,7 @@ Deleting a row from `chunks.csv` leaves two things behind:
   removed chunk's card stays in your collection until you delete it by hand
   (search its English, Arabic or tag). That is unlikely to be automated:
   deleting cards from a collection Anki owns isn't the CSV's business.
-- **Its cached audio**, which `kallim prune --apply` clears.
+- **Its cached audio** in `audio/`, which `kallim prune --apply` clears.
 
 ### Troubleshooting: duplicate or orphaned tags in AnkiDroid
 
@@ -279,8 +289,8 @@ ELEVENLABS_VOICE_DAVID=...
 ```
 
 One convention, `ELEVENLABS_VOICE_<MEMBER>`, covers both: a `Register` picks a
-bank voice and a `Speaker` picks a conversation voice. A missing one is reported
-up front, naming the variable, rather than failing part-way through a paid run.
+bank voice and a `Speaker` picks a conversation voice. `speak` needs only the voices
+of the clips it has to make. A missing one is reported up front, naming the variable, rather than failing part-way through a paid run.
 `uv run kallim voices` lists the voice ids on your account.
 
 `kallim fetch` and `kallim push` need `DRIVE_ID`, the Arabic shared drive's id.
@@ -294,9 +304,8 @@ The skills live in `.claude/skills/`. Which one to reach for is the table at
 
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
-| **shadow** | `/shadow <source>`, `/shadow --topic <topic>` or `/shadow --anki` | Makes English → pause → Arabic shadowing audio from reading material, a bank topic or the cards being learned in Anki, and publishes its transcript to Notion. Reading material stops for your approval of a short-line transcript before anything is spent. |
 | **distil-lesson** | `/distil-lesson <raw transcript>` | Harvests vocab candidates from the corrections in one lesson's **raw** transcript, where the learner's broken attempts still show. |
-| **clean-transcript** | `/clean-transcript <file>` | Turns a raw lesson transcript into a flowing, vocalised, bilingual conversation to read and shadow, and has a review agent check it. `extract-vocab` reads these. |
+| **clean-transcript** | `/clean-transcript <file>` | Turns a raw lesson transcript into a flowing, vocalised, bilingual conversation to read and listen to, and has a review agent check it. `extract-vocab` reads these. |
 | **extract-vocab** | `/extract-vocab <source>` | Mines authentic chunks from a clean transcript, the Scratchpad or a text file, then `kallim harvest` appends them to `chunks.csv`, uncommitted. |
 | **review-chunks** | `/review-chunks --topic history` | Audits a slice of a bank for what `kallim lint` can't judge: drifted topic, unearned priority, a gloss that doesn't match, frames trapped in sentences, cards too long to drill. Proposes with reasons; never edits a bank. |
 

@@ -2,7 +2,7 @@
 
 The selection decides what the "learning" track drills, so a card in the wrong
 state slipping in (a new card never seen, a suspended one, a settled one) or a
-learning card slipping out makes the shadowing disagree with the deck. The bank
+learning card slipping out makes the practice text disagree with the deck. The bank
 and collection fixtures are in ``conftest.py``.
 """
 
