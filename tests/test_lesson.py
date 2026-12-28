@@ -2,6 +2,8 @@
 
 import argparse
 import datetime
+import re
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +11,7 @@ import pytest
 
 from kallim import lesson as lesson_module
 from kallim import transcribe as transcribe_module
+from kallim.config import PROJECT_ROOT
 from kallim.lesson import (
     Lesson,
     LessonId,
@@ -19,17 +22,25 @@ from kallim.lesson import (
     run_fetch,
     run_push,
 )
+from kallim.model import Register
 from kallim.transcribe import transcribe
+from kallim.transcript import Transcript
 
-_CLEAN = """الدَّرْسُ
-The Lesson
-
-
-الْمُقَدِّمَةُ
+_CLEAN = """الْمُقَدِّمَةُ
 Introduction
 
 ديفيد: نَعَمْ.
 Yes.
+
+أَنَا هُنَا.
+I'm here.
+
+
+فِي السُّوقِ
+At the market
+
+المعلِّمة: قَالَ: «لَا.»
+He said no.
 """
 
 
@@ -143,22 +154,90 @@ def test_push_should_keep_only_what_is_new(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
-    ["", "SPEAKER S1: نعم\n", _CLEAN.replace("ديفيد", "حسن")],
-    ids=["empty", "raw", "unknown speaker"],
+    ("text", "reason"),
+    [
+        ("", "nothing to say"),
+        ("SPEAKER S1: نعم\n", "nobody is named"),
+        ("نَعَمْ.\nYes.\n", "nobody is named"),
+        (_CLEAN.replace("ديفيد", "حسن"), "no voice for"),
+        (_CLEAN.replace("ديفيد: ", ""), "neither a sentence.*'نَعَمْ.'"),
+        (_CLEAN.replace("I'm here.\n", ""), "no English under 'أَنَا هُنَا.'"),
+        (_CLEAN.replace("At the market\n", ""), "no English under 'فِي السُّوقِ'"),
+        (_CLEAN.replace("He said no.\n", ""), "no English under 'قَالَ"),
+        (_CLEAN.replace("Yes.", "\nYes."), "no English under 'نَعَمْ.'"),
+        (_CLEAN.replace("Yes.", "Yes.\nIndeed."), "no Arabic above 'Indeed.'"),
+        (_CLEAN.replace("أَنَا هُنَا.", "ديفيد: Okay."), "on a line of Arabic"),
+        (_CLEAN.replace("\n\n\nفِي", "\n\nفِي"), "neither a sentence"),
+        (_CLEAN.replace("أَنَا هُنَا.", "\nأَنَا هُنَا."), "neither a sentence.*'أَنَا هُنَا.'"),
+        (_CLEAN.replace("أَنَا هُنَا.", "أَنَا هُنَا"), "neither a sentence"),
+        (_CLEAN.replace("ديفيد: نَعَمْ.", "نَعَمْ"), "neither a sentence.*'نَعَمْ'"),
+        (_CLEAN.replace("ديفيد:", "Iraqi:"), "on a line of Arabic"),
+        (_CLEAN.replace("Yes.", "> Yes."), "can't be said: '> Yes.'"),
+        (_CLEAN.replace("Yes.", "Yes (here)."), "can't be said"),
+        (_CLEAN.replace("ديفيد: ", "ديفيد: - "), "can't be said"),
+        (_CLEAN.replace("Yes.", "English: 1. Yes."), "can't be said"),
+        (_CLEAN.replace("Yes.", "\u200e- Yes."), "can't be said"),
+        (_CLEAN + "\n\nالْخَاتِمَةُ\nThe end\n", "no sentences under 'الْخَاتِمَةُ'"),
+        (
+            _CLEAN.replace("At the market\n", "At the market\n\n\nالْبَيْتُ\nThe house\n"),
+            "no sentences under 'فِي السُّوقِ'",
+        ),
+        (_CLEAN.replace("الْمُقَدِّمَةُ", "# الْمُقَدِّمَةُ"), "can't be said"),
+        (_CLEAN.replace("نَعَمْ.", "نَعَمْ 1."), "on a line of Arabic"),
+        (_CLEAN.replace("هُنَا.", "هُنَا Zoom."), "on a line of Arabic"),
+        (_CLEAN.replace("الْمُقَدِّمَةُ", "MSA: الْمُقَدِّمَةُ"), "on a line of Arabic"),
+        (_CLEAN.replace("ديفيد:", "ديفيد: المعلِّمة:"), "two labels"),
+    ],
 )
-def test_push_should_refuse_a_transcript_that_cannot_be_voiced(
-    text: str, tmp_path: Path
+def test_push_should_refuse_a_transcript_that_is_not_finished(
+    text: str, reason: str, tmp_path: Path
 ) -> None:
-    """It is refused while it can still be put right, before it is marked done."""
+    """It can't be replaced once it is saved, so it is refused while it can be fixed.
+
+    An unlabelled sentence would be read in the headings' voice, and one with no
+    English hasn't been translated.
+    """
     (tmp_path / "2026-12-16.txt").write_text(text, encoding="utf-8")
     (tmp_path / "2026-12-16-notes.txt").write_text("Processed.", encoding="utf-8")
     storage = _MemoryStorage()
 
-    with pytest.raises(ValueError, match="no sentences|unknown speaker"):
+    with pytest.raises(ValueError, match=reason):
         push(storage, _lesson(Part.RAW), tmp_path)
 
     assert storage.saved == {}
+
+
+def test_push_should_take_english_with_a_time_in_it(tmp_path: Path) -> None:
+    """A number at the end of a sentence isn't one that starts a list."""
+    clean = _CLEAN.replace("Yes.", "Yes, at 10:30. See you then: 7. Or 1995. Bye.")
+    (tmp_path / "2026-12-16.txt").write_text(clean, encoding="utf-8")
+
+    assert push(_MemoryStorage(), _lesson(Part.RAW), tmp_path)
+
+
+def test_daily_task_should_strip_only_the_english_from_a_lesson(tmp_path: Path) -> None:
+    """The task's own command decides what is voiced, so it must agree with speak.
+
+    A line of English it missed would be read out and paid for.
+    """
+    instructions = (PROJECT_ROOT / "DEPLOYMENT.md").read_text(encoding="utf-8")
+    command = re.search(r"`(LC_ALL=\S+ grep .+?) <the transcript>", instructions)
+    assert command
+    clean = tmp_path / "2026-12-16.txt"
+    clean.write_text(_CLEAN, encoding="utf-8")
+
+    stripped = subprocess.run(
+        ["bash", "-c", f'{command[1]} "$1"', "_", str(clean)],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+
+    assert [(line.voice, line.text) for line in Transcript.parse(stripped).lines] == [
+        (line.voice, line.text)
+        for line in Transcript.parse(_CLEAN).lines
+        if line.voice != Register.ENGLISH
+    ]
 
 
 def test_push_command_should_set_the_status_only_when_told(tmp_path: Path) -> None:

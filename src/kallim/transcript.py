@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from .model import Register, Speaker, audio_key
 from .utils import normalize_arabic
 
-__all__ = ["LABELS", "Line", "Transcript"]
+__all__ = ["LABELS", "TURN_ENDS", "Line", "Transcript"]
 
 type Voice = Register | Speaker
 
@@ -47,7 +47,7 @@ _VOWELS = re.compile(r"[ً-ْ]")
 _ARABIC_LETTER = re.compile(r"[ء-ي]")
 
 # This many blank lines end a turn, so a heading isn't said by the last speaker.
-_TURN_ENDS = 2
+TURN_ENDS = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,9 +81,9 @@ class Transcript:
         """Read a text.
 
         Raises:
-            ValueError: If there is nothing to say, or if a text with labels has one
-                that isn't known, which would otherwise be read out. In a text with
-                no known label, a colon is just a colon.
+            ValueError: If there is nothing to say, a line has two labels, or a text
+                with labels has one that isn't known, which would be read out. In a
+                text with no known label, a colon is just a colon.
         """
         written = [_visible(line) for line in text.splitlines()]
         has_labels = any(_label(line) for line in written)
@@ -94,7 +94,7 @@ class Transcript:
             if not any(map(str.isalnum, line)):
                 blanks += 1
                 continue
-            if blanks >= _TURN_ENDS:
+            if blanks >= TURN_ENDS:
                 turn = Register.MSA
             label = _label(line)
             if has_labels and not label:
@@ -102,6 +102,9 @@ class Transcript:
             voice, said = label or (None, line)
             if not said:
                 raise ValueError(f"nothing to say after the label: {line!r}")
+            # After English: it is only text, which is how compose writes such a gloss.
+            if voice != Register.ENGLISH and _label(said):
+                raise ValueError(f"two labels on one line: {line!r}")
             # An English label is for its own line: the turn is an Arabic voice.
             if voice and voice != Register.ENGLISH:
                 turn = voice

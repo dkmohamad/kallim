@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, cast
 
 from dotenv import load_dotenv
 
-from .audio import ElevenLabsSynthesiser, Quota, get_quota, make_client, voice_map
-from .cache import AudioCache, needs_synth
-from .config import AUDIO_DIR, SCRIPT_AUDIO_DIR, TTS_MAX_CHARS, TTS_MODEL_ID
+from .audio import Quota, get_quota, make_synthesiser
+from .cache import AudioCache, Codec, needs_synth
+from .config import AUDIO_DIR, TEXT_AUDIO_DIR, TTS_MAX_CHARS, TTS_MODEL_ID
 from .model import ContentBlockedError, PlayableAudio, Synthesiser
 from .transcript import Line, Transcript
 
@@ -87,7 +87,7 @@ def run(args: argparse.Namespace) -> str:
                 f"a line is over {TTS_MAX_CHARS:,} characters, so break it up: "
                 f"{line.text[:60]!r}"
             )
-    clips = AudioCache(SCRIPT_AUDIO_DIR, AUDIO_DIR)
+    clips = AudioCache(TEXT_AUDIO_DIR, AUDIO_DIR)
     to_make = due(lines, clips, force=args.force)
     cost = sum(len(line.spoken) for line in to_make)
     quota = get_quota()
@@ -98,12 +98,11 @@ def run(args: argparse.Namespace) -> str:
         raise ValueError(f"not enough credits, so nothing was synthesised.\n{report}")
 
     if to_make:
-        voices = voice_map({line.voice for line in to_make})
-        synthesise(to_make, ElevenLabsSynthesiser(make_client(), voices), clips)
-    track = cast("AudioSegment", stitch(lines, clips))
+        synthesise(to_make, make_synthesiser(), clips)
+    stitched = stitch(lines, clips)
     mp3 = path.with_name(path.stem + SPOKEN_SUFFIX)
-    track.export(str(mp3), format="mp3", bitrate="128k", tags={"title": path.stem})
-    minutes, seconds = divmod(len(track) // 1000, 60)
+    Codec().encode(stitched, mp3, title=path.stem)
+    minutes, seconds = divmod(len(cast("AudioSegment", stitched)) // 1000, 60)
     return f"{report}\n\nWritten: {mp3}  ({minutes}m {seconds:02d}s)"
 
 

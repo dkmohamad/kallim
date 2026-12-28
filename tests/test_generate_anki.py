@@ -23,7 +23,7 @@ def test_anki_should_not_pay_for_a_chunk_that_speak_has_voiced(
     monkeypatch.setattr(generate_anki, "load_dotenv", lambda: None)
     monkeypatch.setattr(generate_anki, "get_quota", lambda: None)
     monkeypatch.setattr(generate_anki, "AUDIO_DIR", tmp_path / "empty")
-    monkeypatch.setattr(generate_anki, "SCRIPT_AUDIO_DIR", tmp_path)
+    monkeypatch.setattr(generate_anki, "TEXT_AUDIO_DIR", tmp_path)
     args = argparse.Namespace(
         input=str(bank), section=None, dry_run=True, no_audio=False, force=False
     )

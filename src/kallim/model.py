@@ -110,9 +110,9 @@ class Speech(Protocol):
 
     What the synthesiser and the cache actually need, which is less than a whole
     ``Utterance``. Its implementations choose a voice differently: a bank
-    ``Utterance`` has its dialect's ``Register``, a script line has a ``Speaker``
-    because both people speak one dialect, and a transcript line can have either.
-    Depending on this rather than on ``Utterance`` is what lets a script reuse
+    ``Utterance`` has its dialect's ``Register``, and a transcript line that or a
+    ``Speaker``, because both people in a lesson speak one dialect.
+    Depending on this rather than on ``Utterance`` is what lets a transcript reuse
     the TTS adapter and the cache without ``Register`` having to grow a member
     that is not a register.
     """
@@ -166,7 +166,7 @@ class Register(StrEnum):
 class Speaker(StrEnum):
     """Who is talking in a two-voice lesson conversation.
 
-    A script is one dialect spoken by two people, so ``Register`` cannot tell
+    A lesson is one dialect spoken by two people, so ``Register`` cannot tell
     the voices apart — teacher and student are both ``MSA``. This is the second
     way of naming a voice; the chunk banks never use it. The value is both the
     voice-map key and what enters the cache key, so two speakers saying the same
@@ -181,22 +181,9 @@ class Speaker(StrEnum):
         """The Arabic name this speaker is written under in a clean transcript."""
         return _SPEAKER_LABELS[self]
 
-    @classmethod
-    def from_label(cls, label: str) -> Speaker:
-        """The speaker written under ``label`` in a clean transcript.
-
-        Raises:
-            ValueError: If no speaker uses that label, listing the ones that do.
-        """
-        for speaker in cls:
-            if speaker.label == label:
-                return speaker
-        known = ", ".join(f"{s.label!r}" for s in cls)
-        raise ValueError(f"unknown speaker {label!r} — expected one of {known}")
-
 
 # The teacher is named by role, never by name: the repo is public and the
-# recordings are private. Her name must not enter a script, a page or a filename.
+# recordings are private. Her name must not enter a text, a page or a filename.
 _SPEAKER_LABELS: dict[Speaker, str] = {
     Speaker.TEACHER: "المعلِّمة",
     Speaker.DAVID: "ديفيد",
@@ -273,7 +260,7 @@ class Utterance:
         """The voice-map key selecting who says it — here, the register.
 
         Satisfies ``Speech``. A bank utterance picks its voice by dialect, so
-        this is just the register under another name; a script line picks its
+        this is just the register under another name; a transcript line can pick its
         voice by speaker instead.
         """
         return self.register

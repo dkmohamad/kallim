@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AudioCache",
+    "Codec",
     "ensure_cached",
     "needs_synth",
 ]
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 class Codec:
-    """The cache's mp3 boundary — the one place pydub is imported.
+    """Reads and writes mp3 files, for the cache and for a finished track.
 
     Holds both directions so encode and decode can't drift onto different
     assumptions about whether pydub is loaded: building a Codec imports it once,
@@ -48,9 +49,11 @@ class Codec:
         """Read an mp3 file into a playable clip."""
         return cast(PlayableAudio, self._segment.from_file(str(path), format="mp3"))
 
-    def encode(self, audio: PlayableAudio, path: Path) -> None:
-        """Write a playable clip to an mp3 file."""
-        cast("AudioSegment", audio).export(str(path), format="mp3", bitrate="128k")
+    def encode(self, audio: PlayableAudio, path: Path, title: str = "") -> None:
+        """Write a playable clip to an mp3 file, with a title for a player to show."""
+        tags = {"title": title} if title else None
+        segment = cast("AudioSegment", audio)
+        segment.export(str(path), format="mp3", bitrate="128k", tags=tags)
 
 
 class AudioCache(MutableMapping[str, PlayableAudio]):

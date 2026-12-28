@@ -62,7 +62,7 @@ removes are all in README under *Output* and *Anki workflow*.
   9 Nov 2026 from the workspace session that made the policy public.
 
 - **Lazy-dispatch in `cli.py`.** `pydub` and `elevenlabs` are already fully
-  deferred (`audio.py`, `cache.py`, `script.py`, `speak.py` lazy-import them, `PLC0415`
+  deferred (`audio.py`, `cache.py`, `speak.py` lazy-import them, `PLC0415`
   per-file-ignored for exactly that). What remains is `cli.py` importing every
   command module at the top, so any command transitively loads `genanki` via
   `generate_anki.py`: `kallim lint` ≈ 0.46 s against ≈ 0.03 s for the `lint`
@@ -113,8 +113,8 @@ removes are all in README under *Output* and *Anki workflow*.
 - **Hash the full synthesis parameter set into the cache key.** The key is
   `content_hash(voice + text)` and nothing else — not the model, not the output
   format, not any voice setting, and not even the voice *id* (it hashes the
-  register or speaker *name*, so swapping `ELEVENLABS_VOICE_MSA` in `.env`
-  changes nothing); why that matters is in DESIGN under *Speech rate*.
+  register or speaker *name*, so swapping an id in `VOICE_IDS` changes
+  nothing); why that matters is in DESIGN under *Speech rate*.
 
   The fix is to include everything that determines the audio — model id, output
   format, resolved voice id and any voice settings — in the hashed string.

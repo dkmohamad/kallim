@@ -17,7 +17,6 @@ from . import (
     lesson,
     lint,
     prune,
-    script,
     speak,
     tags,
     transcribe,
@@ -76,22 +75,6 @@ def main() -> None:
         "optionally priority). Defaults to vocab_pairs.csv.",
     )
     har.set_defaults(func=harvest.run)
-
-    scr = sub.add_parser(
-        "script", help="Voice a clean lesson transcript as a two-voice Arabic MP3"
-    )
-    scr.add_argument("transcript", help="The clean transcript. The MP3 goes beside it.")
-    scr.add_argument(
-        "--render",
-        action="store_true",
-        help="Actually synthesise and stitch (default is a dry run with costs)",
-    )
-    scr.add_argument(
-        "--force",
-        action="store_true",
-        help="Re-synthesise every sentence even when its clip is cached",
-    )
-    scr.set_defaults(func=script.run)
 
     _add_audio_commands(sub.add_parser)
     _add_lesson_commands(sub.add_parser)

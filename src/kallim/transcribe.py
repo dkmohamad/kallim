@@ -7,7 +7,7 @@ already, and writes one paragraph per speaker turn::
 
     SPEAKER S2: ...
 
-This is the layout ``distil-lesson`` and ``clean-transcript`` expect of a raw
+This is the layout the ``distil-lesson`` and ``clean`` skills expect of a raw
 transcript. ``S?`` marks speech with no identified speaker. Nothing is tidied:
 ``distil-lesson`` looks for a learner's broken attempts.
 """

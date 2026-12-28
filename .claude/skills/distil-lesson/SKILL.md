@@ -5,8 +5,8 @@ description: >-
   into chunks.csv, uncommitted. Reads the **RAW** transcript, a local file or a
   page in the Notion Recordings database, never the clean one. For vocab from a
   clean transcript, the Scratchpad or a text file, use `extract-vocab` instead.
-  For the lesson as a conversation, use `clean-transcript` to read it, then
-  `kallim script` to hear it.
+  For the lesson as a conversation, use `clean` and `translate` to read it, then
+  `kallim speak` to hear it.
 user-invocable: true
 argument-hint: "<raw transcript path | recording title|date|url>"
 allowed-tools:

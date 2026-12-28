@@ -10,7 +10,13 @@ from kallim.model import Chunk, ContentBlockedError, PlayableAudio, Utterance
 class _FakeClip:
     """Stand-in playable clip whose mp3 export just touches the file."""
 
-    def export(self, path: str, format: str, bitrate: str) -> None:  # noqa: A002
+    def export(
+        self,
+        path: str,
+        format: str,  # noqa: A002
+        bitrate: str,
+        tags: dict[str, str] | None,
+    ) -> None:
         Path(path).touch()
 
     def __add__(self, other: PlayableAudio) -> PlayableAudio:

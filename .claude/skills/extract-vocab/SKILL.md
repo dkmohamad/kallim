@@ -58,8 +58,8 @@ Follow these steps in order. Do NOT skip or reorder steps.
   the fetched body lacks that format — raw ASR, `SPEAKER S2/S3` labels, no
   labels, or a non-lesson recording (the Recordings DB also holds coaching
   and debugging sessions) — **stop** and tell the user to run
-  [clean-transcript](../clean-transcript/SKILL.md) on its raw transcript file
-  first. Do not guess speakers from unlabelled text.
+  [clean](../clean/SKILL.md) on its raw transcript file, then
+  [translate](../translate/SKILL.md), first. Do not guess speakers from unlabelled text.
 - **A file path** → `Read` it. A lesson transcript gets the check above and the
   *Clean transcript* rules in step 2. Any other file is taken as authoritative input.
 
@@ -76,7 +76,7 @@ First, fetch the current topic registry (see **Topic** below) so the sub-agent
 files against the live registry, not a copy.
 
 Dispatch a `Task` sub-agent with `model: sonnet`, passing the fetched source
-text, that tag menu, the extraction rules below, and two sections copied
+text (and, for a lesson, its notes), that tag menu, the extraction rules below, and two sections copied
 verbatim from where they are owned: **Rules for Arabic content** in
 [DESIGN.md](../../../DESIGN.md#rules-for-arabic-content), and **4. Priority**
 in the [chunk rubric](../../../rubrics/chunks.md#4-priority).
@@ -93,8 +93,9 @@ The sub-agent's brief:
 
 - *Clean transcript:* the **teacher's** (`المعلِّمة`) lines. David's lines are
   rewritten, so take one only where the transcript shows her giving or accepting
-  it. Skip anything the notes at its foot list as composed or changed, bare
-  single words and trip-logistics chatter.
+  it. Skip anything its notes list as composed or changed, bare single words and
+  trip-logistics chatter. The notes are in `<date>-notes.txt` beside it, or at the
+  foot of an older one.
 - *Scratchpad:* its entries are authentic by its own capture rules — take
   the `English⇥Arabic` tab-table pairs and the bullet chunk-lists; ignore
   the italic grammar-frame annotations `*(...)*` and correction notes.
@@ -213,7 +214,7 @@ rows directly, and `git checkout chunks.csv` throws the batch away.
 
 - **Notion fetch fails / page not found** → tell the user and stop.
 - **Recording isn't a clean transcript** → fail-fast per step 1; point the
-  user at [clean-transcript](../clean-transcript/SKILL.md).
+  user at [clean](../clean/SKILL.md), then [translate](../translate/SKILL.md).
 - **Input file doesn't exist** → tell the user and stop.
 - **`chunks.csv` doesn't exist** → harvest stops and names it (nothing to
   compare against).

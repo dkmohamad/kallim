@@ -10,16 +10,17 @@ __all__ = [
     "OUTPUT_DIR",
     "PROJECT_ROOT",
     "SCRATCH_DIR",
-    "SCRIPT_AUDIO_DIR",
     "STT_LANGUAGE",
     "STT_MAX_SPEAKERS",
     "STT_MODEL_ID",
     "STT_SECONDARY_LANGUAGES",
     "STT_TIMEOUT_SECONDS",
+    "TEXT_AUDIO_DIR",
     "TRANSCRIPTS_DIR",
     "TTS_MAX_CHARS",
     "TTS_MODEL_ID",
     "VOCAB_PAIRS_CSV",
+    "VOICE_IDS",
     "anki_collection",
 ]
 
@@ -32,6 +33,17 @@ TTS_MODEL_ID = "eleven_multilingual_v2"
 # The most this model takes in one request, so the longest line that can be said.
 # https://elevenlabs.io/docs/overview/models
 TTS_MAX_CHARS = 10_000
+
+# The ElevenLabs voice that says each register and each speaker, by its value in
+# ``model.py``. An id isn't a secret: it is no use without an API key.
+VOICE_IDS = {
+    "english": "Yg7C1g7suzNt5TisIqkZ",
+    "egyptian": "IES4nrmZdUBHByLBde0P",
+    "msa": "t8atLZaWuCcW6gENDwwa",  # also reads headings
+    "iraqi": "9FHjCdVXgA4tYxIYHTcZ",
+    "teacher": "gMB389pj77Qe5nErWNjd",
+    "david": "t8atLZaWuCcW6gENDwwa",
+}
 
 # How a lesson recording is transcribed. Lessons are in Arabic with some English,
 # and ElevenLabs is more accurate on mixed speech when told both languages.
@@ -65,7 +77,7 @@ BANK_CSVS = (CHUNKS_CSV, EGYPTIAN_CSV)
 # load-bearing: ``prune`` deletes every file in AUDIO_DIR whose key no chunk
 # produces, so they would be read as orphans and deleted on the next
 # ``prune --apply``. A separate directory is never walked by prune.
-SCRIPT_AUDIO_DIR = PROJECT_ROOT / "audio-scripts"
+TEXT_AUDIO_DIR = PROJECT_ROOT / "audio-scripts"
 
 # Where an extraction skill drops its candidates. `kallim harvest` reads this,
 # dedups, ids and validates, and appends straight into a bank — there is no

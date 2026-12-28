@@ -12,7 +12,7 @@ scratch/
 # pages link a private Notion workspace. This repo is public, so they stay local.
 transcripts/
 
-# Script audio cache — kept out of audio/ so `prune` never sees it.
+# Clips of any text but a chunk — kept out of audio/ so `prune` never sees it.
 audio-scripts/
 
 

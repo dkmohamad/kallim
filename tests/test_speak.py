@@ -41,19 +41,11 @@ def voice(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Voice:
     """A run with empty clip folders, plenty of credits and no network."""
     made = _Voice()
 
-    def synthesiser(_client: object, _voices: dict[str, str]) -> _Voice:
-        return made
-
-    for name, folder in (("SCRIPT_AUDIO_DIR", "scripts"), ("AUDIO_DIR", "bank")):
+    for name, folder in (("TEXT_AUDIO_DIR", "scripts"), ("AUDIO_DIR", "bank")):
         monkeypatch.setattr(speak, name, tmp_path / folder)
     monkeypatch.setattr(speak, "load_dotenv", lambda: None)
     monkeypatch.setattr(speak, "get_quota", lambda: Quota(0, 1000, "test"))
-    monkeypatch.setattr(speak, "make_client", lambda: None)
-    monkeypatch.setattr(speak, "ElevenLabsSynthesiser", synthesiser)
-    for name in ("MSA", "ENGLISH"):
-        monkeypatch.setenv(f"ELEVENLABS_VOICE_{name}", "id")
-    for name in ("IRAQI", "EGYPTIAN", "TEACHER", "DAVID"):
-        monkeypatch.delenv(f"ELEVENLABS_VOICE_{name}", raising=False)
+    monkeypatch.setattr(speak, "make_synthesiser", lambda: made)
     return made
 
 
@@ -131,10 +123,8 @@ def test_run_should_refuse_a_line_too_long_to_say(
 def test_run_should_spend_nothing_it_cannot_finish(
     voice: _Voice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Too few credits, or a voice that isn't set, stops before the first clip."""
+    """Too few credits stops it before the first clip."""
     text = _write(tmp_path, "نَعَمْ.\n\nIraqi: إِي\n")
-    with pytest.raises(ValueError, match="ELEVENLABS_VOICE_IRAQI"):
-        speak.run(_args(text, render=True))
     monkeypatch.setattr(speak, "get_quota", lambda: Quota(999, 1000, "test"))
     with pytest.raises(ValueError, match="not enough credits"):
         speak.run(_args(text, render=True))

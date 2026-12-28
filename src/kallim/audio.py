@@ -17,9 +17,8 @@ from __future__ import annotations
 import io
 import logging
 import os
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -30,11 +29,11 @@ from .config import (
     STT_SECONDARY_LANGUAGES,
     STT_TIMEOUT_SECONDS,
     TTS_MODEL_ID,
+    VOICE_IDS,
 )
 from .model import (
     ContentBlockedError,
     PlayableAudio,
-    Register,
     Speech,
     SpokenWord,
     Synthesiser,
@@ -52,7 +51,6 @@ __all__ = [
     "make_client",
     "make_synthesiser",
     "transcribe_recording",
-    "voice_map",
 ]
 
 logger = logging.getLogger(__name__)
@@ -103,7 +101,7 @@ def get_quota() -> Quota | None:
 
 
 def list_voices() -> str:
-    """Return a listing of all available ElevenLabs voices (to set in .env)."""
+    """Return a listing of all available ElevenLabs voices, for ``VOICE_IDS``."""
     client = make_client()
     response = client.voices.get_all()
     lines = []
@@ -118,19 +116,18 @@ class ElevenLabsSynthesiser:
 
     The callable adapter for the model's ``Synthesiser`` port (``__call__``
     takes anything satisfying ``Speech`` and returns a clip). It depends on the
-    port, not on ``Utterance``, so a bank chunk (voice = register) and a script
+    port, not on ``Utterance``, so a bank chunk (voice = register) and a transcript
     line (voice = speaker) both go through this one adapter. Persistence is the
     AudioCache's job; the caller decides when to synthesise vs. load.
     """
 
-    def __init__(self, client: ElevenLabs, voice_map: dict[str, str]) -> None:
+    def __init__(self, client: ElevenLabs) -> None:
         self._client = client
-        self._voice_map = voice_map
 
     def __call__(self, speech: Speech) -> PlayableAudio:
         from pydub import AudioSegment
 
-        audio_bytes = self._tts(speech.spoken, self._voice_map[speech.voice])
+        audio_bytes = self._tts(speech.spoken, VOICE_IDS[speech.voice])
         seg = self._normalize(
             AudioSegment.from_file(io.BytesIO(audio_bytes), format="mp3")
         )
@@ -174,39 +171,13 @@ class ElevenLabsSynthesiser:
         return segment.apply_gain(target_dbfs - segment.dBFS)
 
 
-def voice_map(voices: Iterable[StrEnum]) -> dict[str, str]:
-    """The voice id for each of some voices, read from the environment.
-
-    Each is looked up as ``ELEVENLABS_VOICE_<MEMBER>`` — so a
-    ``Register`` and a ``Speaker`` are set on one convention.
-    Voice ids are account-specific credentials-adjacent config, so they live in
-    .env beside the API key rather than in a committed file.
+def make_synthesiser() -> Synthesiser:
+    """Build the synthesiser, for the caller to inject (e.g. into ``ensure_cached``).
 
     Raises:
-        ValueError: If any of them has no voice set, naming every missing one.
-            Checked up front: discovering it mid-run means a half-synthesised
-            batch that has already been billed.
+        KeyError: If ELEVENLABS_API_KEY isn't set.
     """
-    found = {
-        v.value: os.environ.get(f"ELEVENLABS_VOICE_{v.value.upper()}", "")
-        for v in voices
-    }
-    if missing := sorted(k for k, v in found.items() if not v):
-        names = ", ".join(f"ELEVENLABS_VOICE_{k.upper()}" for k in missing)
-        raise ValueError(f"no voice id set in .env for: {names}")
-    return found
-
-
-def make_synthesiser() -> Synthesiser:
-    """Build a synthesiser for the chunk banks, from the environment.
-
-    Reads ELEVENLABS_API_KEY and the per-register voice ids, and returns the
-    ready engine for the caller to inject (e.g. into ``ensure_cached``). Raises
-    if either is absent — KeyError for the API key, ValueError naming the
-    missing voice variables.
-    """
-    client = make_client()
-    return ElevenLabsSynthesiser(client, voice_map(Register))
+    return ElevenLabsSynthesiser(make_client())
 
 
 def transcribe_recording(client: ElevenLabs, recording: Path) -> Sequence[SpokenWord]:

@@ -13,7 +13,7 @@ from . import plan
 from .audio import get_quota, make_synthesiser
 from .cache import AudioCache, ensure_cached
 from .chunks import Chunks
-from .config import AUDIO_DIR, SCRIPT_AUDIO_DIR
+from .config import AUDIO_DIR, TEXT_AUDIO_DIR
 from .model import Chunk, Utterance
 from .utils import make_run_dir, setup_logging
 
@@ -83,7 +83,7 @@ def run(args: argparse.Namespace) -> str | None:
     """
     load_dotenv()
     chunks = Chunks.load(Path(args.input)).section(args.section)
-    cache = AudioCache(AUDIO_DIR, SCRIPT_AUDIO_DIR)
+    cache = AudioCache(AUDIO_DIR, TEXT_AUDIO_DIR)
 
     if args.dry_run:
         return plan.render(

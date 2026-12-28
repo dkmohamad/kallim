@@ -12,8 +12,8 @@ cards to drill, and a structured chunk bank (`chunks.csv`) behind them.
 | Practise a topic from my chunk library | `uv run kallim compose --topic <topic>`, then `uv run kallim speak <its text> --render` | English, time to say it, then the Arabic, chunk by chunk |
 | Practise what I'm learning in Anki | `uv run kallim compose --anki`, then `uv run kallim speak <its text> --render` | The same, from the cards in learning or a young review |
 | Read and listen to a lesson as a clean conversation | Put its one recording in a folder at the top of the Arabic shared drive, with the date (`2026-12-27`) in the folder's name, for the daily cloud task | In that folder: the clean transcript in Arabic and English, the same conversation as an Arabic-only two-voice MP3, the lesson's own audio and its raw transcript |
-| Clean a raw transcript I already have | `/clean-transcript <file>` | The same clean transcript, beside the raw one |
-| Listen to a clean transcript | `uv run kallim script <file> --render` | The two-voice MP3, beside it |
+| Turn a raw transcript, captions or an article into clean Arabic | `/clean <file>` | Correct, fully vowelled Arabic in short lines, beside it |
+| Put English under Arabic | `/translate <file>` | The same file, with English under each line that had none |
 | Mine a lesson's corrections for vocab | `/distil-lesson <raw transcript>` | New rows in `chunks.csv`, uncommitted, for you to review |
 | Get a raw transcript of a recording | `uv run kallim transcribe <recording>` | A text file with each speaker marked, and an MP3, both in `transcripts/` |
 | Grow or check the chunk bank | `/extract-vocab <source>`, `/review-chunks` | New rows in `chunks.csv`, uncommitted, for you to review |
@@ -27,8 +27,8 @@ about the lesson:
   name. The status is `waiting`, `done`, `failed` or `not a lesson`. The daily task
   sets it, and takes the oldest lesson that is waiting. A lesson without this file
   is waiting.
-- **`NOTES.txt`** is free text. The task writes what was unclear or went wrong, and
-  adds to anything you have already written there.
+- **`NOTES.txt`** is free text. The task writes the lesson's topic and what was unclear
+  or went wrong, and adds to anything you have already written there.
 
 Edit either as plain text: opened with Google Docs, it can become a second file.
 
@@ -71,13 +71,13 @@ digits; the rest of the rules are in [DESIGN.md](DESIGN.md#rules-for-arabic-cont
 
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 - ffmpeg (`sudo apt install ffmpeg` or `brew install ffmpeg`)
-- An ElevenLabs API key and voice ids (see [Configuration](#configuration))
+- An ElevenLabs API key (see [Configuration](#configuration))
 
 ## Setup
 
 ```bash
 uv sync
-cp .env.example .env   # then add your API key and voice ids
+cp .env.example .env   # then add your API key
 npm install            # once per clone: the commit-message and pre-push hooks
 ```
 
@@ -103,10 +103,6 @@ uv run kallim anki --section dining           # one topic
 uv run kallim anki --dry-run                  # what it would cost; nothing spent
 uv run kallim anki --no-audio                 # text-only cards, no API calls
 
-# A clean transcript → two-voice Arabic MP3 beside it (dry run unless --render)
-uv run kallim script transcripts/lesson.txt
-uv run kallim script transcripts/lesson.txt --render
-
 # A lesson recording, audio or video → MP3 and raw transcript (bills ElevenLabs)
 uv run kallim transcribe lesson.mp4
 
@@ -128,9 +124,9 @@ uv run kallim voices                          # voice ids on your account
 `transcribe` writes to `transcripts/` by default, which is gitignored because
 lessons are private. It won't overwrite an existing transcript: use `--output`
 for another recording with the same name, or `--force` to pay again and replace
-it. `/clean-transcript` and `/distil-lesson` read that file.
+it. `/clean` and `/distil-lesson` read that file.
 
-`--force` (on `speak`, `anki` and `script`) re-synthesises everything and
+`--force` (on `speak` and `anki`) re-synthesises everything and
 bills it all again. It's almost never what you want: see
 [Output](#output) for when the cache is wrong.
 
@@ -147,14 +143,14 @@ output/
 
 `anki` puts `kallim_arabic.apkg` and `generate.log` in a directory of its own.
 
-`speak` and `script` write their MP3 beside the text instead.
+`speak` writes its MP3 beside the text instead.
 
 Clip audio is **content-addressed**: each side of a chunk is cached in `audio/`
 (or `audio-scripts/`, if `speak` said it first) as `<content-hash>.mp3`, the hash of its voice and text. A present file is
 therefore correct by construction. Editing a chunk's English or Arabic changes
 the hash, so the next run synthesises only the changed side and leaves the old
 file behind; identical text shares one file. The hash doesn't cover the voice
-id in `.env`, the model, or any voice setting, so changing one of those needs
+id, the model, or any voice setting, so changing one of those needs
 `--force`. [DESIGN.md](DESIGN.md#speech-rate) has the detail. It
 also covers speech rate, which nothing in this repo sets.
 
@@ -215,7 +211,7 @@ It doesn't judge whether the topic is *right*; that's
 with `--input egyptian.csv` (or as `lint`'s argument).
 
 `kallim prune` reads **both**, so freezing a bank never makes its audio look
-orphaned. Every new clip that `speak` or `script` makes is
+orphaned. Every new clip that `speak` makes is
 cached apart in `audio-scripts/`, which prune never walks.
 
 ## Adding vocabulary
@@ -274,24 +270,12 @@ database**. That removes tags no longer attached to any note.
 
 ## Configuration
 
-API keys **and voice ids** live in `.env` (gitignored); see `.env.example`:
+The API key lives in `.env` (gitignored), as `ELEVENLABS_API_KEY`.
 
-```ini
-ELEVENLABS_API_KEY=...
-
-ELEVENLABS_VOICE_ENGLISH=...    # the bank voices: English, and one per register
-ELEVENLABS_VOICE_EGYPTIAN=...
-ELEVENLABS_VOICE_MSA=...
-ELEVENLABS_VOICE_IRAQI=...
-
-ELEVENLABS_VOICE_TEACHER=...    # the two lesson-conversation voices
-ELEVENLABS_VOICE_DAVID=...
-```
-
-One convention, `ELEVENLABS_VOICE_<MEMBER>`, covers both: a `Register` picks a
-bank voice and a `Speaker` picks a conversation voice. `speak` needs only the voices
-of the clips it has to make. A missing one is reported up front, naming the variable, rather than failing part-way through a paid run.
-`uv run kallim voices` lists the voice ids on your account.
+Which ElevenLabs voice says what is `VOICE_IDS` in
+[config.py](src/kallim/config.py): one for each `Register` and each `Speaker`. An id
+is no use without a key, so they're committed and every computer uses the same voices.
+`uv run kallim voices` lists the ones your account can use.
 
 `kallim fetch` and `kallim push` need `DRIVE_ID`, the Arabic shared drive's id.
 They run only in the cloud environment, which sets it and adds the Google login.
@@ -305,7 +289,8 @@ The skills live in `.claude/skills/`. Which one to reach for is the table at
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
 | **distil-lesson** | `/distil-lesson <raw transcript>` | Harvests vocab candidates from the corrections in one lesson's **raw** transcript, where the learner's broken attempts still show. |
-| **clean-transcript** | `/clean-transcript <file>` | Turns a raw lesson transcript into a flowing, vocalised, bilingual conversation to read and listen to, and has a review agent check it. `extract-vocab` reads these. |
+| **clean** | `/clean <file>` | Turns a raw lesson or podcast transcript, captions or an article into correct, fully vowelled Arabic in lines short enough to say, and has a review agent check it. |
+| **translate** | `/translate <file>` | Puts natural English under each Arabic line that has none, and has the same agent check it. `extract-vocab` reads a lesson once it has been cleaned and translated. |
 | **extract-vocab** | `/extract-vocab <source>` | Mines authentic chunks from a clean transcript, the Scratchpad or a text file, then `kallim harvest` appends them to `chunks.csv`, uncommitted. |
 | **review-chunks** | `/review-chunks --topic history` | Audits a slice of a bank for what `kallim lint` can't judge: drifted topic, unearned priority, a gloss that doesn't match, frames trapped in sentences, cards too long to drill. Proposes with reasons; never edits a bank. |
 

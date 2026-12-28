@@ -28,7 +28,7 @@ notes in Drive/Docs/GitHub, recordings. No single source of truth. This is a
 |-------------|-----------------------------------------|------------------------------------|
 | **Capture** | Scrappy inbox. Frictionless dumping.     | Notion page, Doc, voice note, etc. |
 | **Store**   | Structured single source of truth.      | `chunks.csv` (version-controlled)  |
-| **Study**   | Downstream [render targets](#render-targets). Disposable. | Spoken texts, lesson transcripts, lesson conversations, Anki deck |
+| **Study**   | Downstream [render targets](#render-targets). Disposable. | Clean transcripts, spoken texts, Anki deck |
 
 Trying to make one system do all three is what felt unwieldy.
 
@@ -116,7 +116,7 @@ produces it. Skills link here rather than keeping their own copies.
 - **Speakers come from the content, not the labels.** Recording diarisation
   sometimes swaps `SPEAKER S1` and `S2`. The student is the one being corrected.
 - **Nothing is spent before a dry run.** Every paid render is preceded by its
-  dry run (`--dry-run`, or `kallim script` without `--render`), and its cost is
+  dry run (`--dry-run`, or `kallim speak` without `--render`), and its cost is
   reported first. **Never `--force` to fix one edit**: the cache already
   re-bills only what changed, and `--force` re-bills everything.
 
@@ -126,16 +126,15 @@ produces it. Skills link here rather than keeping their own copies.
 
 ### Voice mapping
 
-Voice ids are configuration, never content: the CSV stays pure, and
-[README → Configuration](README.md#configuration) lists the variables. Two axes
-select a voice:
+Voice ids are configuration, never content: the CSV stays pure, and they are set in
+[config.py](src/kallim/config.py). Two axes select a voice:
 
 - a chunk's `register` picks its Arabic voice, with one English voice beside
   them;
-- a lesson conversation's `Speaker` picks the voice (see
-  [Lesson conversations](#3-lesson-conversations-kallim-script) for why).
+- a lesson's `Speaker` picks the voice. Both people speak one dialect, so a register
+  can't tell them apart.
 
-Adding a register or a speaker means adding one variable.
+Adding a register or a speaker means adding its id there.
 
 ### Model
 
@@ -158,8 +157,8 @@ codebase are `_normalize` (gain to −20 dBFS) and concatenation with
 `AudioSegment.silent()`. **No time-stretching anywhere.**
 
 Two things make a lesson conversation *feel* slower than the speech actually is:
-the 700 ms gap between sentences and the 1,600 ms gap at a section break
-([src/kallim/script.py](src/kallim/script.py)), and fully vocalised Arabic, which gives the model every
+the silence of the blank lines between sentences
+([what a text sounds like](README.md#what-a-text-sounds-like)), and fully vocalised Arabic, which gives the model every
 short vowel to articulate and tends to draw out delivery relative to bare script.
 
 The SDK does expose `VoiceSettings.speed`, so this is a one-line change if it is
@@ -167,7 +166,7 @@ ever wanted — **but read the cache warning below first.**
 
 > **The cache can't see synthesis parameters.** A clip's name
 > (`audio_key` in [src/kallim/model.py](src/kallim/model.py)) covers its voice and its
-> words, but not the model, the output format or any voice setting. So changing the speed, swapping a voice id in `.env`, or
+> words, but not the model, the output format or any voice setting. So changing the speed, swapping a voice id, or
 > moving to another model leaves every cached clip in place and silently wrong:
 > the text didn't change, so nothing regenerates. Fixing that means `--force`
 > and paying for the whole bank again — about 75,000 credits across both banks.
@@ -184,7 +183,7 @@ ever wanted — **but read the cache warning below first.**
 Audio is a **derived artefact**, not stored in the CSV. Each spoken side is
 cached by the hash of its voice key and text: `audio/<content-hash>.mp3` for the
 banks, `audio-scripts/<content-hash>.mp3` for the new
-ones `speak` and `script` make. A present
+ones `speak` makes. A present
 file is correct by construction, so a missing one is simply synthesised again,
 and only text that changed is ever re-billed. `speak` and
 `anki` each look in both, so a chunk is paid for once whichever comes first.
@@ -215,8 +214,8 @@ nothing, and a line with no notes keys exactly as it would without this rule.
   ([src/kallim/audio.py](src/kallim/audio.py)).
 - **Anki skips a content-policy refusal** and logs the clip as blocked, so one refused
   chunk never sinks a whole deck. The log is `generate.log` in the run directory.
-- **`speak` and `script` stop on a refusal instead**, because a track with a line
-  missing is no longer its text. Neither writes a log file.
+- **`speak` stops on a refusal instead**, because a track with a line missing is no
+  longer its text. It writes no log file.
 
 ---
 
@@ -232,8 +231,8 @@ A text read aloud, line by line, in the voices and with the silences the text gi
   is a new text and needs no new code.
 - **It doesn't judge the text.** Whether the Arabic is right, and written so that a
   voice reads it properly, is settled before it gets here. It refuses only what it
-  can't say: an empty text, a label it can't place, a line too long for one request, a
-  voice that isn't set, or a cost the credits won't cover, if the balance can be read.
+  can't say: an empty text, a label it can't place, a line too long for one request, or
+  a cost the credits won't cover, if the balance can be read.
   All of that is checked before anything is spent. A refused line or a failed call can
   still stop it part-way; the clips already made are kept.
 - **`kallim compose` writes chunks out as a text**: a topic, or what is being learned
@@ -251,33 +250,26 @@ Active recall and testing. Also i+0 by design.
   automatically.
 - Anki keeps scheduling state; the CSV keeps content.
 
-### 3. Lesson conversations (`kallim script`)
+### 3. Clean transcripts (`clean`, `translate`)
 
-A clean [lesson transcript](#4-lesson-transcripts-clean-transcript), voiced: Arabic at conversation length, to listen to and
-speak along with rather than drill.
+A lesson, podcast or article as Arabic that can be read, said and heard, with English
+beneath it, written to [the transcript rubric](rubrics/transcript.md). The source stays
+beside it as the record.
 
-- Input: a transcript in the layout of
-  [the transcript rubric](rubrics/transcript.md#5-the-layout). The parser is
-  strict, because a layout slip would drop a sentence or put it in the wrong voice.
-- Two voices in one dialect, so the voice is selected by `Speaker`, not
-  `Register`. That is the reason the synthesiser depends on the `Speech` port
-  rather than on `Utterance`.
-- Arabic only. The English is there to read and is never voiced, so a
-  conversation's credit cost is its Arabic character count. A sentence the same
-  person repeats is paid for once.
-- Fixed gaps between sentences and longer ones at a section break (values under
-  [Speech rate](#speech-rate)); no pause to speak in.
-- Cached in `audio-scripts/`, deliberately apart from `audio/`: `prune` deletes
-  anything in `audio/` that no chunk produces, which would be every sentence.
-- Output: `<transcript's name>-conversation.mp3`, beside the transcript.
+- **Two skills, so that either can be left out.** Arabic that is already correct only
+  needs translating, and audio needs no English.
+- **An agent that didn't write the text reviews it.** A writer reads what they meant to
+  write.
+- **A lesson's title, date and notes aren't in its text**, because everything in a text
+  is read aloud. The date is its folder's, and the topic and notes are in `NOTES.txt`.
+- **`push` checks a lesson's text before saving it**, because it can't be replaced
+  afterwards: every sentence has a speaker, every Arabic line has its English, and
+  every heading stands apart.
 
-### 4. Lesson transcripts (`clean-transcript`)
+A lesson's conversation is its clean transcript spoken, with the English lines taken
+out first. So one text is kept, and `speak` needs no option for it.
 
-A recorded lesson as one flowing conversation in Arabic and English, to read and
-listen to, written to [the transcript rubric](rubrics/transcript.md). The raw
-transcript stays beside it as the record.
-
-### 5. Podcast-style CI (future)
+### 4. Podcast-style CI (future)
 
 Passive listening — comprehensible input with scaffolding. The bank is a
 to-learn pile, so the podcast generates *around* the chunks with settled
@@ -291,20 +283,19 @@ connective material, not just restitching them.
 flowchart TB
   src["Recordings, notes, reading material"]
   src --> bank["chunks.csv"]
-  src --> clean["Lesson transcript (clean-transcript)"]
+  src -->|clean, translate| clean["Clean transcript"]
   src --> bank2["Vocab from corrections (distil-lesson)"]
   src --> text["Any text"]
   bank -->|compose| text
   bank --> anki["Anki cards"]
   text -->|speak| mp3["Spoken text"]
-  clean --> conv["Lesson conversation"]
+  clean --> text
   bank2 --> bank
 ```
 
 A lesson's clean transcript and the chunks from its repair points are each made
 from the raw transcript. Deriving the chunks from the clean one instead would lose
 every correction the cleaning smoothed away, which is the material worth keeping.
-The conversation is the clean transcript, voiced.
 
 ### The daily lesson task
 
@@ -328,7 +319,7 @@ behind it:
 ## Commands and configuration
 
 Every `kallim` command, with its flags, is in
-[README → Commands](README.md#commands), and the `.env` variables are in
+[README → Commands](README.md#commands), and the settings are in
 [README → Configuration](README.md#configuration). Dependencies are in
 `pyproject.toml`; the one system dependency is `ffmpeg`, which
 pydub needs for MP3 encoding and `extract_audio.py` calls directly.
@@ -361,7 +352,6 @@ kallim/
 │       ├── speak.py         # any text -> MP3
 │       ├── compose.py       # chunks -> a text to speak
 │       ├── generate_anki.py # Anki deck
-│       ├── script.py        # clean transcript -> two-voice conversation MP3
 │       ├── transcribe.py    # lesson recording -> MP3 and raw transcript
 │       ├── extract_audio.py # recording -> small MP3
 │       ├── drive.py         # Google Drive as the place lessons are kept
@@ -386,7 +376,6 @@ kallim/
 
 ## Scope discipline
 
-Four outputs (lesson transcripts, spoken texts, lesson conversations and an
-Anki deck) and one six-column bank. A new output, or a new column, needs a month of daily use
+Three outputs (clean transcripts, spoken texts and an Anki deck) and one six-column bank. A new output, or a new column, needs a month of daily use
 of these first; anything else is the avoidance trap. The product idea stays
 parked until it works for Dave.
